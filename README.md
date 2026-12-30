@@ -1,45 +1,84 @@
 # Ultrasound Signal Processing Notebooks
 
-**Practical, runnable Jupyter notebooks for ultrasound signal processing, simulation, and prototyping.** This repository provides hands‑on examples, synthetic data generators, and helper utilities to explore ultrasound physics, preprocessing, feature extraction, and basic detection and visualization workflows.
+From a transmitted pulse to B-mode, Doppler, M-mode, volume imaging and an int8 detection network,
+with a small tested library underneath. All data is simulated.
 
----
+![B-mode and colour-flow images produced by the library](docs/figures/overview.png)
 
-## Overview
+> Educational material. Not a medical device and not validated on measured data.
 
-This collection is designed for engineers, researchers, and students who want reproducible, educational examples they can run and adapt. Notebooks are modular so you can run individual steps (signal generation, preprocessing, feature extraction) or the full pipeline end to end.
+## Notebooks
 
-**Key goals**
-- Provide clear, runnable examples for ultrasound workflows  
-- Demonstrate preprocessing and feature engineering techniques commonly used in ultrasound analysis  
-- Offer simple detection, visualization, and benchmarking demos that are easy to extend
+| # | Notebook | What you will see |
+|---|---|---|
+| 01 | [Acoustics and pulse-echo](notebooks/01_acoustics_and_pulse_echo.ipynb) | Pulse, delays as phase ramps, attenuation and centre-frequency downshift |
+| 02 | [Array beamforming](notebooks/02_array_beamforming.ipynb) | Why the delay sign matters, measured SNR gain, point-spread function |
+| 03 | [B-mode imaging](notebooks/03_bmode_imaging.ipynb) | Cyst phantom, envelope, log compression, compounding, contrast and gCNR |
+| 04 | [Doppler](notebooks/04_doppler.ipynb) | Aliasing, angle error, spectrogram, colour flow from moving scatterers |
+| 05 | [M-mode and volume imaging](notebooks/05_mmode_and_volume.ipynb) | Moving wall; 3-D focusing with a matrix array |
+| 06 | [On-device anomaly detection](notebooks/06_on_device_anomaly_detection.ipynb) | Classical baseline, tiny U-Net, TFLite int8 |
 
----
+## Some measured results
 
-## Video Walkthrough (recommended)
-Watch the guided walkthrough before running the notebooks — it explains the pipeline, highlights the key cells to run, and shares practical tips.
+| Result | Value |
+|---|---|
+| SNR gain of 64-element delay-and-sum | 18 dB (`10 log10 N`, not `20 log10 N`) |
+| Lateral −6 dB width at f/1, 5 MHz | 0.64 mm |
+| Colour flow, median axial velocity | 0.166 m/s estimated, 0.175 m/s true |
+| Lesion segmentation Dice (synthetic test set) | U-Net 0.85, classical baseline 0.71 |
+| Model size, float32 to int8 | 128 kB to 47 kB, same Dice |
 
-Video walkthrough: https://www.youtube.com/watch?v=sFKPW4hDzms
+Network numbers vary slightly between machines.
 
----
+## Quick start
 
-## Contributing and License
-Contributing
-
-Open an issue for bugs, feature requests, or dataset suggestions.
-
-Fork the repo, create a branch feature/your-change, and open a pull request with a clear description and example outputs.
-
-Keep notebooks tidy: clear top‑cell instructions, minimal long outputs, and a short summary cell describing what changed.
-
-License
-
-This project is released under the MIT License.
-
----
-
-## Quick Start
-
-**Clone the repository**
 ```bash
-git clone https://github.com/akzare/ultrasound-signal-processing-notebooks.git
-cd ultrasound-signal-processing-notebooks
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -e ".[notebooks]"
+jupyter lab notebooks                # install jupyterlab, or open in VS Code
+```
+
+Notebook 06 also needs TensorFlow: `pip install -e ".[deep,notebooks]"`.
+
+```python
+import numpy as np
+from us_sim import beamform, image, probe, simulate
+
+elements = probe.linear_array(64, 0.3e-3)
+rf = simulate.channel_data(elements, [0, 0, 0.02], 1.0, fs=40e6, n_samples=2048, f0=5e6)
+x, z = np.linspace(-3e-3, 3e-3, 121), np.linspace(0.018, 0.022, 161)
+envelope = np.abs(beamform.das(rf, elements, beamform.pixel_grid(x, z), fs=40e6))
+picture = image.log_compress(envelope, 50)
+iz, ix = np.unravel_index(envelope.argmax(), envelope.shape)
+print(f"target found at x={x[ix]*1e3:.2f} mm, z={z[iz]*1e3:.2f} mm")
+```
+
+## Tests
+
+```bash
+pip install -e ".[dev,notebooks,deep]"
+pytest                               # unit tests and every notebook
+python scripts/mutation_check.py     # checks that the tests catch planted bugs
+```
+
+## Layout
+
+```text
+src/us_sim/    acoustics, probe, simulate, beamform, image, doppler, flow, lesions, deep
+notebooks/     the six notebooks, with outputs
+tests/         unit tests and notebook execution
+docs/          validation, model and limits, provenance, migration guide
+legacy/        the original notebook, unmodified
+```
+
+## Documentation
+
+- [What was wrong in the original, and where its content went](docs/MIGRATION_GUIDE.md)
+- [What is checked, and how](docs/VALIDATION.md)
+- [Assumptions and limits](docs/MODEL_AND_LIMITS.md)
+- [Provenance](docs/PROVENANCE.md) and [legacy material](docs/legacy_notes.md)
+
+## Licence
+
+See [LICENSE.md](LICENSE.md): educational and non-commercial use.
