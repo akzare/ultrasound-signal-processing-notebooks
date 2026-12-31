@@ -7,3 +7,5 @@ __pycache__/
 venv/
 *.mutation-backup
 *.tflite
+# Results of the measuring commands: rebuild them, never commit them
+/data/
