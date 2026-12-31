@@ -15,6 +15,7 @@ from .probe import plane_wave_delay
 
 def n_samples_for(max_depth: float, fs: float, c: float = C_TISSUE) -> int:
     """Samples covering echoes to ``max_depth``, with margin for oblique paths."""
+    # 2.6 instead of 2 times the depth leaves room for oblique paths, 64 samples for the pulse
     return int(np.ceil(2.6 * max_depth / c * fs)) + 64
 
 
@@ -32,27 +33,33 @@ def channel_data(
     c: float = C_TISSUE,
 ) -> np.ndarray:
     """RF traces ``(n_elements, n_samples)``; sample ``k`` is at ``k / fs`` seconds."""
+    # Accept a single position and a single amplitude as well as arrays
     scatterers = np.atleast_2d(np.asarray(scatterers, dtype=float))
     amplitudes = np.broadcast_to(np.asarray(amplitudes, dtype=float), len(scatterers))
-    sigma = pulse_sigma(f0, fractional_bandwidth)
-    half = int(np.ceil(4.0 * sigma * fs))
-    offsets = np.arange(-half, half + 1)
-    t_tx = plane_wave_delay(scatterers, angle, c)
-    alpha = attenuation_np_per_m(alpha_db_mhz_cm, f0)
+    sigma = pulse_sigma(f0, fractional_bandwidth)  # pulse length, s
+    half = int(np.ceil(4.0 * sigma * fs))  # the pulse is negligible beyond 4 sigma
+    offsets = np.arange(-half, half + 1)  # samples covered by one echo
+    t_tx = plane_wave_delay(scatterers, angle, c)  # wave reaches each scatterer, s
+    alpha = attenuation_np_per_m(alpha_db_mhz_cm, f0)  # loss at the centre frequency, Np/m
     rf = np.zeros((len(elements), n_samples))
     for m, element in enumerate(elements):
-        delta = scatterers - element
-        r = np.linalg.norm(delta, axis=1)
-        tau = t_tx + r / c
+        delta = scatterers - element  # from the element to each scatterer, m
+        r = np.linalg.norm(delta, axis=1)  # way back, m
+        tau = t_tx + r / c  # arrival time: way down plus way back, s
+        # Attenuation over the path, and 1/r spreading on the way back (equal to 1 at 1 cm;
+        # distances below 1 mm are treated as 1 mm)
         gain = amplitudes * np.exp(-alpha * (c * tau)) / np.maximum(r, 1e-3) * 1e-2
         if element_width > 0:
-            sin_t = delta[:, 0] / r
-            cos_t = delta[:, 2] / r
+            # A wide element is less sensitive to echoes from the side
+            sin_t = delta[:, 0] / r  # sine of the arrival angle
+            cos_t = delta[:, 2] / r  # cosine of the arrival angle
             gain = gain * np.sinc(element_width * sin_t * f0 / c) * cos_t
+        # Sample numbers around each arrival, one row per scatterer
         index = np.floor(tau * fs).astype(int)[:, None] + offsets
-        dt = index / fs - tau[:, None]
+        dt = index / fs - tau[:, None]  # time from the pulse centre, s
         echo = gain[:, None] * np.exp(-0.5 * (dt / sigma) ** 2) * np.cos(2 * np.pi * f0 * dt)
-        inside = (index >= 0) & (index < n_samples)
+        inside = (index >= 0) & (index < n_samples)  # ignore samples outside the record
+        # Add up all echoes; bincount also handles samples that several echoes share
         rf[m] = np.bincount(index[inside], weights=echo[inside], minlength=n_samples)
     return rf
 
@@ -67,9 +74,10 @@ def cyst_phantom(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Random speckle-forming scatterers with a circular anechoic hole."""
     rng = np.random.default_rng(seed)
-    x = rng.uniform(*x_range, n_scatterers)
-    z = rng.uniform(*z_range, n_scatterers)
-    a = rng.standard_normal(n_scatterers)
+    x = rng.uniform(*x_range, n_scatterers)  # lateral position, m
+    z = rng.uniform(*z_range, n_scatterers)  # depth, m
+    a = rng.standard_normal(n_scatterers)  # random echo strength
+    # Keep only the scatterers outside the cyst
     keep = (x - cyst_center[0]) ** 2 + (z - cyst_center[1]) ** 2 > cyst_radius**2
-    positions = np.column_stack([x, np.zeros(n_scatterers), z])
+    positions = np.column_stack([x, np.zeros(n_scatterers), z])  # all in the image plane, y = 0
     return positions[keep], a[keep]
