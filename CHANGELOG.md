@@ -14,6 +14,8 @@
   degrees. No printed notebook number changes.
 - Fixed `beamform.das` without an f-number: it ignored the corners of a matrix array.
 - Added `tests/test_references.py`: comparisons with references that share no code with the package.
+- Added documents in `docs/design_doc/`: how the algorithms work, every run command, and the proposal for
+  machine learning in beamforming.
 
 ## 0.1.0
 

@@ -79,6 +79,7 @@ legacy/        the original notebook, unmodified
 - [What was wrong in the original, and where its content went](docs/MIGRATION_GUIDE.md)
 - [What is checked, and how](docs/VALIDATION.md)
 - [Assumptions and limits](docs/MODEL_AND_LIMITS.md)
+- [How the algorithms work](docs/design_doc/ML_BEAMFORMING_ALGORITHM_AND_MODEL.md)
 - [Commands that collect and analyze data](docs/design_doc/ML_BEAMFORMING_COMMANDS.md)
 - [Provenance](docs/PROVENANCE.md) and [legacy material](docs/legacy_notes.md)
 
