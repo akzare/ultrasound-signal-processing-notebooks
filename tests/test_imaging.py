@@ -46,6 +46,15 @@ def test_focusing_beats_unfocused_sum():
     assert focused > 3 * unfocused
 
 
+def test_without_f_number_every_element_counts():
+    # Only a corner element of an 8 x 8 array receives a signal: it is one of 64 equal weights
+    el = probe.matrix_array(8, 0.3e-3)
+    rf = np.zeros((64, 1024))
+    rf[0] = 1.0
+    out = beamform.das(rf, el, np.array([[0, 0, 0.01]]), FS, f_number=None, window="rect")
+    assert abs(out[0]) == pytest.approx(1 / 64)
+
+
 def test_coherent_sum_gives_10log10_n_snr_gain():
     # Averaging N channels divides the power of independent noise by N
     rng = np.random.default_rng(0)

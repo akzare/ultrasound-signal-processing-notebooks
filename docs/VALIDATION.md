@@ -11,10 +11,11 @@
 | SNR | Measured delay-and-sum gain matches `10 log10 N` |
 | gCNR and KS distance | Within 0.02 of the exact value for speckle; unchanged by log, square and power laws; bias in small regions as listed below |
 | Doppler | Velocity round trip, aliasing, wall filter, and the full chain for both flow directions |
+| Independent references | Steered wave and its loss against a sum of small sources; channel data against a direct sum of echoes; delay-and-sum against the exact pulse; echo with loss against its closed form; wall filter and spectrogram against NumPy and SciPy |
 | Network | float32 and int8 TFLite outputs against Keras on a small model |
 | Notebooks | All six execute from a clean kernel |
 
-`scripts/mutation_check.py` plants 31 bugs; all are caught. It does not cover `deep.py`.
+`scripts/mutation_check.py` plants 33 bugs; all are caught. It does not cover `deep.py`.
 
 ## gCNR in small regions
 
@@ -55,6 +56,26 @@ What follows for comparisons:
 - For a weak lesion, also report the score of two background regions of the same size. It is not zero.
 - For strong contrast, the 30 rank bins read up to 0.012 too low, because the best threshold falls
   inside a bin. The KS distance has no such step, and it is the safer score in small regions.
+
+## Code audit, December 2026
+
+Every signal-processing step was compared with a reference that shares no code with it. The comparisons
+now run as `tests/test_references.py`. They found two defects, both fixed:
+
+| Defect | Effect |
+|---|---|
+| `channel_data` calculated the loss of a steered wave over the wrong path | Echoes up to 0.5 dB too strong or too weak at 9 degrees. Notebook 03 at 7 angles: contrast -33.05 dB before, -33.01 dB after; gCNR 0.978 both times |
+| `das` without an f-number ignored the corners of a matrix array | 32 of the 64 elements of an 8 x 8 array were used. No notebook does this |
+
+Checked once, no defect found:
+
+- Colour flow is 2 to 6 % below the velocity expected from the geometry, at vessel tilts of 20 to 60
+  degrees.
+- Lesion images: labels and masks match the content, two thirds of the lesions are darker as intended
+  (4,000 images), and no image repeats across the three sets of notebook 06.
+
+Two properties of the simulated data are limits, not defects: sparse speckle and linear interpolation.
+[MODEL_AND_LIMITS.md](MODEL_AND_LIMITS.md) gives the numbers.
 
 ## Not validated
 

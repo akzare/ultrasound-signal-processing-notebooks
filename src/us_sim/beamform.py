@@ -43,8 +43,8 @@ def das(
     weight = np.zeros(len(p))  # sum of the weights
     # Half width of the receive aperture (m): it grows with depth to keep the f-number constant
     half_width = np.inf if f_number is None else p[:, 2] / (2.0 * f_number)
-    # Half width of the array, which is the aperture if there is no f-number
-    widest = np.max(np.abs(elements[:, :2])) + 1e-9
+    # Distance of the outermost element from the centre: the aperture if there is no f-number
+    widest = np.max(np.hypot(elements[:, 0], elements[:, 1])) + 1e-9
     for m, element in enumerate(elements):
         r = np.linalg.norm(p - element, axis=1)  # way back from each pixel to this element, m
         lateral = np.hypot(p[:, 0] - element[0], p[:, 1] - element[1])  # sideways distance, m

@@ -40,15 +40,18 @@ def channel_data(
     half = int(np.ceil(4.0 * sigma * fs))  # the pulse is negligible beyond 4 sigma
     offsets = np.arange(-half, half + 1)  # samples covered by one echo
     t_tx = plane_wave_delay(scatterers, angle, c)  # wave reaches each scatterer, s
+    # Way down for the loss, m: a steered wave crosses z / cos(angle) of tissue to reach depth z.
+    # c * t_tx is not that path, because time zero is when the wave passes the array centre.
+    down = scatterers[:, 2] / np.cos(angle)
     alpha = attenuation_np_per_m(alpha_db_mhz_cm, f0)  # loss at the centre frequency, Np/m
     rf = np.zeros((len(elements), n_samples))
     for m, element in enumerate(elements):
         delta = scatterers - element  # from the element to each scatterer, m
         r = np.linalg.norm(delta, axis=1)  # way back, m
         tau = t_tx + r / c  # arrival time: way down plus way back, s
-        # Attenuation over the path, and 1/r spreading on the way back (equal to 1 at 1 cm;
-        # distances below 1 mm are treated as 1 mm)
-        gain = amplitudes * np.exp(-alpha * (c * tau)) / np.maximum(r, 1e-3) * 1e-2
+        # Attenuation on the way down and back, and 1/r spreading on the way back (equal to 1
+        # at 1 cm; distances below 1 mm are treated as 1 mm)
+        gain = amplitudes * np.exp(-alpha * (down + r)) / np.maximum(r, 1e-3) * 1e-2
         if element_width > 0:
             # A wide element is less sensitive to echoes from the side
             sin_t = delta[:, 0] / r  # sine of the arrival angle

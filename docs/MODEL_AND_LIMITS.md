@@ -6,12 +6,27 @@ Educational code. Not a medical device and not validated on any measured data.
 
 Point scatterers, single scattering, one plane-wave transmit, Gaussian pulse centred on its arrival
 time, receive spreading `1/r`, attenuation `exp(-alpha(f0) * path)`, optional element directivity
-and additive white noise. Time zero is when the wavefront passes the array centre.
+and additive white noise. The path is `depth / cos(angle)` on the way down plus the distance back to
+the element. Time zero is when the wavefront passes the array centre.
 
 Not modelled: element impulse response, diffraction of a finite transmit aperture, multiple
 scattering, refraction, speed-of-sound variation, non-linear propagation, electronic noise floor.
 The plane wave is infinite, so compounding gains are optimistic. Frequency-dependent attenuation
 (centre-frequency downshift) is modelled only in `echo_frequency_domain`.
+
+**Speckle needs many scatterers.** Their strengths follow a normal distribution, so a few strong ones
+dominate a sparse phantom. The measure is speckle SNR, the mean of the envelope divided by its standard
+deviation:
+
+| Scatterers per speckle cell | 3 (notebook 03) | 11 | 25 | Ideal |
+|---|---|---|---|---|
+| Speckle SNR | 1.5 to 1.6 | 1.8 | 1.85 | 1.91 |
+
+The colour-flow phantom has only 1 to 2 per cell. Use at least 25 to compare imaging methods.
+
+**Interpolation.** `das` interpolates linearly between samples. At 5 MHz and 40 MHz sampling this lowers
+echoes by 0.4 to 0.5 dB and leaves an error of about 2 % of the peak. Fewer samples per period make both
+worse.
 
 ## Doppler
 

@@ -10,6 +10,10 @@
 - Measured how much both scores overstate small regions: `us_sim.gcnr_bias` collects the data under
   `data/`, `us_sim.gcnr_bias_analysis` makes the tables, and `docs/VALIDATION.md` holds the result.
 - Added `image.cyst_regions`, which notebook 03 now uses for its two regions.
+- Fixed the attenuation of steered plane waves in `simulate.channel_data`: it was up to 0.5 dB off at 9
+  degrees. No printed notebook number changes.
+- Fixed `beamform.das` without an f-number: it ignored the corners of a matrix array.
+- Added `tests/test_references.py`: comparisons with references that share no code with the package.
 
 ## 0.1.0
 

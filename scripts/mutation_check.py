@@ -17,11 +17,15 @@ MUTANTS = [
     ("probe.py", "points[:, 0] * np.sin(angle)", "-points[:, 0] * np.sin(angle)"),
     ("probe.py", "(r - r.min()) / c", "(r.max() - r) / c"),
     ("simulate.py", "tau = t_tx + r / c", "tau = t_tx + 2 * r / c"),
-    ("simulate.py", "np.exp(-alpha * (c * tau))", "np.exp(-alpha * r)"),
+    ("simulate.py", "np.exp(-alpha * (down + r))", "np.exp(-alpha * r)"),
+    # Loss over c times the arrival time: the original defect for steered waves
+    ("simulate.py", "down = scatterers[:, 2] / np.cos(angle)", "down = c * t_tx"),
     ("simulate.py", "gain * np.sinc(element_width * sin_t * f0 / c) * cos_t", "gain"),
     ("beamform.py", "sample = (t_tx + r / c) * fs", "sample = (t_tx - r / c) * fs"),
     ("beamform.py", "total += w * value", "total += w * value.real"),
     ("beamform.py", "/ len(angles)", ""),
+    # Largest |x| or |y| instead of the distance: drops the corners of a matrix array
+    ("beamform.py", "np.max(np.hypot(elements[:, 0], elements[:, 1]))", "np.max(np.abs(elements[:, :2]))"),
     ("image.py", "20.0 * np.log10(np.maximum", "10.0 * np.log10(np.maximum"),
     ("image.py", "return float(1.0 - np.minimum", "return float(np.minimum"),
     ("image.py", "zz - center[1])", "zz - center[0])"),
