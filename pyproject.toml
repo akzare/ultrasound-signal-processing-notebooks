@@ -12,6 +12,8 @@ dependencies = ["numpy>=1.26", "scipy>=1.11"]
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 notebooks = ["ipykernel", "matplotlib", "nbclient", "nbformat", "scikit-learn>=1.4"]
+# Reads the PICMUS files; hdf5plugin knows their compression
+data = ["h5py>=3.10", "hdf5plugin>=4.4"]
 # TensorFlow 2.22 fails to import with NumPy 2.6; lift the cap when a newer TensorFlow fixes it
 deep = ["tensorflow>=2.16", "numpy<2.6"]
 
