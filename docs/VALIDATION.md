@@ -8,14 +8,18 @@
 | Pulse and echo | Requested bandwidth; frequency-domain echo equals the analytic delayed pulse; no wrap-around |
 | Simulator | Arrival time equals the geometric round trip |
 | Beamforming | Point targets appear at their true position, including steered transmits |
+| Beamforming options | Without them, every bit is as before; finer sampling against the exactly delayed pulse; windows against SciPy; receive filter against its design; width of a point against the Fourier transform of the window |
 | SNR | Measured delay-and-sum gain matches `10 log10 N` |
 | gCNR and KS distance | Within 0.02 of the exact value for speckle; unchanged by log, square and power laws; bias in small regions as listed below |
+| Channel noise | The per-channel SNR of a tone in white noise; both measuring methods find a known noise within 0.7 dB, also with time-gain compensation; uneven gains and small delays are not counted as noise |
+| PICMUS stage | The download continues after an interruption and refuses a wrong checksum (local test server); loader, scores and gate limits on small synthetic files and images |
+| Results on disk | A stopped run continues with the same results; other settings, changed files and existing folders are refused |
 | Doppler | Velocity round trip, aliasing, wall filter, and the full chain for both flow directions |
 | Independent references | Steered wave and its loss against a sum of small sources; channel data against a direct sum of echoes; delay-and-sum against the exact pulse; echo with loss against its closed form; wall filter and spectrogram against NumPy and SciPy |
 | Network | float32 and int8 TFLite outputs against Keras on a small model |
 | Notebooks | All six execute from a clean kernel |
 
-`scripts/mutation_check.py` plants 33 bugs; all are caught. It does not cover `deep.py`.
+`scripts/mutation_check.py` plants 69 bugs; all are caught. It does not cover `deep.py`.
 
 ## gCNR in small regions
 
@@ -79,5 +83,9 @@ Two properties of the simulated data are limits, not defects: sparse speckle and
 
 ## Not validated
 
-No comparison with measured data or with an established simulator such as Field II or k-Wave. No
-hardware target. The network is evaluated only on the synthetic generator.
+- **Measured data:** the comparison with the PICMUS phantom data is ready but has not been run yet. The
+  [commands](design_doc/ML_BEAMFORMING_COMMANDS.md#6-picmus-validation) are there, and the
+  [gates](design_doc/ML_BEAMFORMING_PROPOSAL.md#u1-does-our-das-work-on-data-we-did-not-generate) are fixed.
+- **Other simulators:** no comparison with an established one such as Field II or k-Wave.
+- **Hardware:** no target.
+- **Network:** evaluated only on the synthetic generator.

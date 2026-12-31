@@ -57,7 +57,7 @@ print(f"target found at x={x[ix]*1e3:.2f} mm, z={z[iz]*1e3:.2f} mm")
 ## Tests
 
 ```bash
-pip install -e ".[dev,notebooks,deep]"
+pip install -e ".[dev,notebooks,data,deep]"
 pytest                               # unit tests and every notebook
 python scripts/mutation_check.py     # checks that the tests catch planted bugs
 ```
@@ -65,12 +65,14 @@ python scripts/mutation_check.py     # checks that the tests catch planted bugs
 ## Layout
 
 ```text
-src/us_sim/    acoustics, probe, simulate, beamform, image, doppler, flow, lesions, deep;
-               gcnr_bias and gcnr_bias_analysis (a measurement and its analysis)
+src/us_sim/    building blocks: acoustics, probe, simulate, beamform, image, doppler, flow,
+               lesions, deep, channel_noise, picmus;
+               commands: gcnr_bias, noise_check and picmus_validation, each with an _analysis
+               tool, and fetch_picmus (download); runs and checkpoint store their results
 notebooks/     the six notebooks, with outputs
 tests/         unit tests and notebook execution
 docs/          validation, model and limits, provenance, migration guide
-data/          results of the measuring commands, never committed
+data/          downloaded data and results of the measuring commands, never committed
 legacy/        the original notebook, unmodified
 ```
 

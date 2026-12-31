@@ -16,6 +16,16 @@
 - Added `tests/test_references.py`: comparisons with references that share no code with the package.
 - Added documents in `docs/design_doc/`: how the algorithms work, every run command, and the proposal for
   machine learning in beamforming.
+- Added four options to `beamform.das`, all off by default: a Tukey window, finer sampling before the
+  interpolation, a receive filter, and a sum that is not divided by the weights. Without them every result
+  is the same bit for bit. `das` with an f-number is about twice as fast.
+- Added the comparison with measured data (PICMUS): `us_sim.fetch_picmus` downloads it,
+  `us_sim.picmus_validation` forms the images, and `us_sim.picmus_analysis` compares them with published
+  values. The comparison has not been run yet.
+- Added `us_sim.channel_noise`, which measures the noise on single channels in two ways, and
+  `us_sim.noise_check`, which tests it on simulated phantoms with known noise.
+- The two new measurements keep every finished task on disk and continue with `--resume` after a stop.
+- Added the optional packages `data` (h5py, hdf5plugin), needed only to read the PICMUS files.
 
 ## 0.1.0
 
