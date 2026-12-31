@@ -27,6 +27,7 @@ flowchart LR
 | Word | Meaning |
 |---|---|
 | Channel data | The recorded signal of every element, before any image is formed |
+| Per-channel SNR | Speckle signal power divided by noise power on a single channel, in dB. The [proposal](ML_BEAMFORMING_PROPOSAL.md#noise-level-one-definition-for-simulation-and-phantom) has the exact definition |
 | Delay-and-sum (DAS) | The standard beamformer: undo the travel times, then add up the elements |
 | Receive weights, window | How much each element counts in that sum |
 | f-number | Depth divided by the width of the active part of the array |
@@ -179,7 +180,7 @@ flowchart LR
     A["Development scatterers"] --> R["Covariance of the delayed channel<br/>data, inside and outside the lesion"]
     R --> E["Eigenvalue problem:<br/>weights with the largest<br/>power ratio"]
     E --> S["Score on other<br/>scatterers"]
-    W["Tuned and smoothed DAS,<br/>same aperture, directivity and filter"] --> C{"Ceiling at least<br/>0.05 gCNR higher?"}
+    W["Tuned and smoothed DAS,<br/>same aperture, directivity and filter"] --> C{"KS distance at least<br/>0.05 higher?"}
     S --> C
 ```
 
@@ -205,8 +206,8 @@ flowchart LR
 | Stage | Question | Gate | Status |
 |---|---|---|---|
 | PR 1 | Is gCNR correct? | Within 0.02 of the exact value, unchanged by the display | Done (2026-12-30) |
-| U1 | Does our DAS work on data we did not generate? | Published PICMUS values | Waits for approval |
-| U2a | Is there room for better fixed receive weights? | Ceiling at least 0.05 gCNR above the best DAS | – |
+| U1 | Does our DAS work on data we did not generate? | Published PICMUS values | In work (approved 2026-12-31) |
+| U2a | Is there room for better fixed receive weights? | KS distance of the ceiling at least 0.05 above the best DAS, gCNR beside it | Waits for the U1 report |
 | U2b | Do classical adaptive methods already use the room? | The same rule with these methods included | – |
 | U4 | How many bits does DAS need? | gCNR within 0.01 | – |
 | U3 | Can a small network do better? | At least 0.03 gCNR above the best classical method | Not approved |
@@ -216,7 +217,8 @@ flowchart LR
 | Date | Step | What changed |
 |---|---|---|
 | 2026-12-29 | Refactor (PR #1) | The `us_sim` package, six notebooks and tests replace one notebook |
-| 2026-12-30 | PR 1 of the proposal | Rank-based gCNR, KS distance, bias measurement, audit with two fixes, comments in all modules |
+| 2026-12-30 | PR 1 of the proposal (GitHub #2) | Rank-based gCNR, KS distance, bias measurement, audit with two fixes, comments in all modules |
+| 2026-12-31 | Decisions | The KS distance decides the U2a gate; the noise level is defined as per-channel SNR |
 
 This document is updated after each stage.
 

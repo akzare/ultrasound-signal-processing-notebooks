@@ -1,6 +1,7 @@
 # Proposal: machine learning for few-angle ultrasound beamforming
 
-- **Status:** approved with changes on 2026-12-30. PR 1 is done. U1 has not started, and U3 is not approved.
+- **Status:** approved with changes on 2026-12-30. PR 1 is done. U1 was approved on 2026-12-31 and is in work.
+  U2a waits for the U1 report, and U3 is not approved.
   This document answers a brief by the owner, called "the brief" below.
 - **See also:** [how the algorithms work](ML_BEAMFORMING_ALGORITHM_AND_MODEL.md) and
   [every run command](ML_BEAMFORMING_COMMANDS.md).
@@ -127,6 +128,25 @@ Modules are in `src/us_sim/`. Times and sizes are planning estimates; most of th
 - Every new function gets an independent reference test and a planted bug.
 - [ML_BEAMFORMING_ALGORITHM_AND_MODEL.md](ML_BEAMFORMING_ALGORITHM_AND_MODEL.md) is updated with each stage.
 
+### Noise level: one definition for simulation and phantom
+
+Fixed on 2026-12-31, before any run that uses it. U2a must use a level that U1 can also measure on real
+data.
+
+> **Per-channel SNR, in dB:** speckle signal power divided by noise power on a single channel, in background
+> speckle at the lesion's depth, after the common receive filter and before beamforming.
+
+- **Set once per phantom**, from the 0° transmission. The noise power is then the same for all angles and
+  elements. The only exception is the energy test, which raises the noise rms by √N.
+- **In simulation**, it is calculated from the separate signal and noise.
+- **On PICMUS (U1)**, the noise power is estimated separately and subtracted. U1 reports the method and its
+  uncertainty. The method is checked first on simulated data with a known SNR. With time-gain
+  compensation the noise changes with depth, so it is measured at the lesion's depth.
+- **If U1 cannot measure it reliably**, the report says so, and U2a uses the one free noise level of its
+  reality check.
+- **Comparison with PR 1:** U1 also reports the noise level that PR 1 used, the rms of the noise divided by
+  the rms of the noise-free channel data over the whole record.
+
 ### PR 1: gCNR fix (done)
 
 - **Change:** `gcnr` ranks the pixels of both regions, sorts the ranks into 30 equal bins and measures the
@@ -138,7 +158,8 @@ Modules are in `src/us_sim/`. Times and sizes are planning estimates; most of th
 - **Results:** notebook 03 reads 0.95 at 1 angle (as before) and 0.98 at 7 angles (before: 0.97). Two
   identical regions with 16, 30 or 60 speckle cells score 0.18, 0.14 or 0.10 instead of 0. From 6 dB
   contrast on, the bias is at most 0.02. The KS distance is biased less. All tables are in
-  [VALIDATION.md](../VALIDATION.md#gcnr-in-small-regions).
+  [VALIDATION.md](../VALIDATION.md#gcnr-in-small-regions). The owner repeated the run with the same seed on
+  another machine (Linux, Python 3.13), and every entry matches.
 
 | DAS rows of the brief, 1 / 3 / 5 / 15 angles | Rerun | Brief |
 |---|---|---|
@@ -146,7 +167,7 @@ Modules are in `src/us_sim/`. Times and sizes are planning estimates; most of th
 | gCNR, noise 1.0 | 0.40 / 0.56 / 0.63 / 0.80 | 0.51 / 0.67 / 0.71 / 0.85 |
 
 The noisy rows differ because the brief does not say how it measured the noise level. With 0.75 times our
-level, all four values agree within 0.01. U2a must define its noise level.
+level, all four values agree within 0.01. U1 and U2a use the noise level defined above.
 
 ### U1: does our DAS work on data we did not generate?
 
@@ -168,7 +189,7 @@ level, all four values agree within 0.01. U2a must define its noise level.
 ### U2a: is there room for better fixed receive weights?
 
 - **Compared:** DAS with a tuned window and f-number, smoothed DAS, and the ceiling, at 1, 3, 5 and 15
-  angles and three noise levels around the one measured in U1.
+  angles and three noise levels around the per-channel SNR measured in U1.
 - **Ceiling:** in simulation we know the statistics of the channel data inside and outside a lesion. The
   fixed receive weights that separate the two best follow from an eigenvalue problem, without training.
   They keep normal speckle, so the comparison is fair.
@@ -179,7 +200,7 @@ level, all four values agree within 0.01. U2a must define its noise level.
   development set changes its score by less than 0.01.
 - **Scenes:** at least 40 phantoms with at least 25 scatterers per speckle cell. Methods are compared with
   the same number of speckle cells and the same pixel grid, because both change the score (PR 1).
-- **Energy test:** repeat DAS at N angles with the noise raised by √N, so that all angles together use the
+- **Energy test:** repeat DAS at N angles with the noise rms raised by √N, so that all angles together use the
   energy of one. The advantage that remains is transmit focusing, which 1-angle data does not contain.
 - **Sound-speed test:** assume a sound speed that is wrong by 0, 3 or 5%. Compare DAS at the true speed (the
   ceiling) with DAS after a search for the speed that gives the highest coherence.
@@ -188,8 +209,9 @@ level, all four values agree within 0.01. U2a must define its noise level.
 - **Tests:** for an on-axis echo in equal, independent noise, the best weights are uniform; with a known
   covariance, the scored speckle matches the exact gCNR; on development data no window reaches a higher
   power ratio than the ceiling.
-- **Gate:** at 1 or 3 angles and equal speckle size, the ceiling is at least 0.05 gCNR above the better of
-  tuned and smoothed DAS, with a lower 95% limit above 0.03. The sound-speed test uses the same rule.
+- **Gate:** at 1 or 3 angles and equal speckle size, the KS distance of the ceiling is at least 0.05 above
+  the better of tuned and smoothed DAS, with a lower 95% limit above 0.03. gCNR is reported beside it. The
+  sound-speed test uses the same rule.
 - **If the gate fails, we publish:** "no useful room for fixed receive weights in this simulator", with the
   table. That is not "classical methods are enough": weights that change from pixel to pixel can pass this
   ceiling, and they were not tested.
@@ -299,11 +321,12 @@ one, without an interval.
 
 | # | Decision | Answer |
 |---|---|---|
-| 1 | Approve PR 1, U1 and U2 only? | PR 1 only (done). U1 needs a separate go-ahead |
+| 1 | Approve PR 1, U1 and U2 only? | PR 1 (done) and U1 (approved on 2026-12-31). U2a waits for the U1 report |
 | 2 | Replace the many-angle gate with the ceiling gate? | Yes |
 | 3 | Include the sound-speed test? | Yes, in U2a |
 | 4 | Do U4 before U3? | Yes |
 | 5 | Use the Hugging Face copy of PICMUS? | Yes. The terms are confirmed at the original site |
 | 6 | Open the PICMUS contrast set to other methods only once? | Yes |
 | 7 | Who is the copyright holder in [LICENSE.md](../../LICENSE.md), and is the origin of the original material in [PROVENANCE.md](../PROVENANCE.md) confirmed? | **Open.** LICENSE.md stays unchanged until then |
-| 8 | New: let the KS distance decide the U2a gate, with gCNR beside it? | **Open.** Recommended: yes. It has no bins and a smaller bias in small regions |
+| 8 | Let the KS distance decide the U2a gate, with gCNR beside it? | Yes (2026-12-31). The limits stay at 0.05, with the lower 95% limit above 0.03. The KS distance has no bins and a smaller bias in small regions |
+| 9 | How is the noise level defined? | As per-channel SNR (2026-12-31), see [section 5](#noise-level-one-definition-for-simulation-and-phantom) |
