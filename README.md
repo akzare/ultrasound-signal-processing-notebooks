@@ -65,10 +65,12 @@ python scripts/mutation_check.py     # checks that the tests catch planted bugs
 ## Layout
 
 ```text
-src/us_sim/    acoustics, probe, simulate, beamform, image, doppler, flow, lesions, deep
+src/us_sim/    acoustics, probe, simulate, beamform, image, doppler, flow, lesions, deep;
+               gcnr_bias and gcnr_bias_analysis (a measurement and its analysis)
 notebooks/     the six notebooks, with outputs
 tests/         unit tests and notebook execution
 docs/          validation, model and limits, provenance, migration guide
+data/          results of the measuring commands, never committed
 legacy/        the original notebook, unmodified
 ```
 
@@ -77,6 +79,8 @@ legacy/        the original notebook, unmodified
 - [What was wrong in the original, and where its content went](docs/MIGRATION_GUIDE.md)
 - [What is checked, and how](docs/VALIDATION.md)
 - [Assumptions and limits](docs/MODEL_AND_LIMITS.md)
+- [How the algorithms work](docs/design_doc/ML_BEAMFORMING_ALGORITHM_AND_MODEL.md)
+- [Commands that collect and analyze data](docs/design_doc/ML_BEAMFORMING_COMMANDS.md)
 - [Provenance](docs/PROVENANCE.md) and [legacy material](docs/legacy_notes.md)
 
 ## Licence
