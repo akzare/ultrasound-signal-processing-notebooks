@@ -2,8 +2,8 @@
 
 - **Status (2027-01-01):** PR 1 and U1 are done and accepted, see the
   [U1 report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01).
-  **U4 (fixed-point DAS) is next**, starting with its plan. **U2a, U2b and U3 are postponed, not cancelled.**
-  U3 is not approved either.
+  **U4 (fixed-point DAS) is in progress**, see its [plan](FIXED_POINT_DAS_PLAN.md). **U2a, U2b and U3 are
+  postponed, not cancelled.** U3 is not approved either.
   This document answers a brief by the owner, called "the brief" below.
 - **See also:** [how the algorithms work](ML_BEAMFORMING_ALGORITHM_AND_MODEL.md) and
   [every run command](ML_BEAMFORMING_COMMANDS.md).
@@ -106,7 +106,7 @@ flowchart LR
     G1 -- yes --> G2{"U2b gate, postponed<br/>more than CF, MV and<br/>window selection use?"}
     G2 -- no --> R2["Publish: classical methods<br/>already use the room"]
     G2 -- yes --> U3["U3, postponed<br/>one small<br/>learned method"]
-    U1 --> U4["U4, next<br/>fixed-point DAS"]
+    U1 --> U4["U4, in progress<br/>fixed-point DAS"]
 ```
 
 | Stage | Files | Agent time | To review |
@@ -115,7 +115,7 @@ flowchart LR
 | U1 | `picmus.py`, `fetch_picmus.py`, `picmus_validation.py`, `picmus_analysis.py`, `channel_noise.py`, `noise_check.py`, `noise_check_analysis.py`, `checkpoint.py`, `runs.py`, options in `beamform.py`, `data` extra | Done | 1,600 lines, plus 750 lines of tests |
 | U2a | `ceiling.py`, `ceiling_study.py`, `ceiling_analysis.py` | Postponed. 1 h, plus 1 h of computing | 500 lines |
 | U2b | `adaptive.py`, methods added to the study and its analysis | Postponed. 45 min, plus computing | 350 lines |
-| U4 | `fixed_point.py`, `fixed_point_study.py`, `fixed_point_analysis.py` | Next. 1.5 h | 400 lines |
+| U4 | `fixed_point.py`, `fixed_point_study.py`, `fixed_point_confirm.py`, `fixed_point_analysis.py`, `fixed_point_vectors.py` | In progress: code written, study not run yet | 1,500 lines, plus 900 lines of tests |
 | U3 | `window_mixer.py`, its training and its evaluation | Postponed. 2 h, plus training | 600 lines |
 
 Modules are in `src/us_sim/`. Times and sizes are planning estimates; most of the time is test runs.
@@ -274,7 +274,9 @@ its one free noise level. Details are in the
 
 ### U4: fixed-point DAS (before U3)
 
-**Next since 2027-01-01.** A detailed plan comes first, then the code.
+**In progress since 2027-01-01.** The detailed [plan](FIXED_POINT_DAS_PLAN.md) is approved. It adds the delay
+step 1/64, the filter for I and Q and a limit for the KS distance. Where it says more than this section, the
+plan counts.
 
 - **Study:** delay step from 1 to 1/32 sample, 8 to 16-bit samples, 4 to 12-bit weights, accumulator size.
 - **Tests:** wide words reproduce floating-point DAS; the noise floor is within 1 dB of the textbook value.
@@ -376,7 +378,7 @@ one, without an interval.
 | 4 | Do U4 before U3? | Yes. U4 is next, and U3 is postponed, not cancelled (2027-01-01) |
 | 5 | Use the Hugging Face copy of PICMUS? | Yes. The terms are confirmed at the original site |
 | 6 | Open the PICMUS contrast set to other methods only once? | Yes |
-| 7 | Who is the copyright holder in [LICENSE.md](../../LICENSE.md), and is the origin of the original material in [PROVENANCE.md](../PROVENANCE.md) confirmed? | **Open.** LICENSE.md stays unchanged until then |
+| 7 | Which licence, and is the origin of the original material in [PROVENANCE.md](../PROVENANCE.md) confirmed? | Licence: MIT (2027-01-01), see [LICENSE](../../LICENSE). Origin: **still to be confirmed** |
 | 8 | Let the KS distance decide the U2a gate, with gCNR beside it? | Yes (2026-12-31). The limits stay at 0.05, with the lower 95% limit above 0.03. The KS distance has no bins and a smaller bias in small regions |
 | 9 | How is the noise level defined? | As per-channel SNR (2026-12-31), see [section 5](#noise-level-one-definition-for-simulation-and-phantom) |
 | 10 | Compare the phantom's wires with the positions in the PICMUS toolbox (within one wavelength), and only report their spacing? | Yes (2027-01-01). Proposed on 2026-12-31, before any run, because the data-sheet spacing does not fit the PICMUS list, see [U1](#u1-does-our-das-work-on-data-we-did-not-generate). For the phantom, this shows agreement with PICMUS only. The simulated points check the true geometry. **Result: failed, and kept as failed** |

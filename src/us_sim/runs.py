@@ -12,6 +12,7 @@ import platform
 import subprocess
 from collections.abc import Callable, Iterator
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -58,14 +59,33 @@ def in_parallel(function: Callable, jobs: list[tuple], workers: int) -> Iterator
         yield from pool.map(function, *zip(*jobs))
 
 
+@contextmanager
+def shared_workers(workers: int) -> Iterator[Callable]:
+    """A ``map`` whose calls all use the same processes, for many short rounds of jobs.
+
+    Starting new processes for every round would take longer than the jobs themselves.
+    """
+    if workers == 1:
+        yield map  # in this process
+        return
+    with ProcessPoolExecutor(workers) as pool:
+        yield pool.map
+
+
 def write_run(
-    output: Path, manifest: dict, results: dict, arrays: dict[str, np.ndarray] | None = None
+    output: Path, manifest: dict, results: dict, arrays: dict[str, np.ndarray] | None = None,
+    texts: dict[str, str] | None = None,
 ) -> None:
-    """Write the results and the manifest of a run into the new folder ``output``."""
+    """Write the results and the manifest of a run into the new folder ``output``.
+
+    ``texts`` are further files, by name.
+    """
     output.mkdir(parents=True)  # fails if it exists: never overwrite results
     (output / "results.json").write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")
     if arrays:
         np.savez_compressed(output / "arrays.npz", **arrays)
+    for name, text in (texts or {}).items():
+        (output / name).write_text(text, encoding="utf-8")
     # The checksums show later whether a file was changed or cut off
     checksums = {path.name: file_sha256(path) for path in sorted(output.iterdir())}
     text = json.dumps({**manifest, "sha256": checksums}, indent=2)

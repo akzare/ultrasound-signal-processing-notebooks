@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this software or its results, please cite it as below."
+type: software
+title: "Ultrasound Beamforming Lab: plane-wave imaging in Python, checked on real phantom data"
+authors:
+  - given-names: "Armin"
+    family-names: "Zare Zadeh"
+version: "0.1.0"
+license: MIT
+repository-code: "https://github.com/akzare/ultrasound-signal-processing-notebooks"
+abstract: >-
+  Tested building blocks for plane-wave ultrasound imaging in Python: a
+  channel-data simulator, delay-and-sum beamforming, Doppler processing and
+  image scores (gCNR, KS distance, CNR, -6 dB widths), with six notebooks.
+  Delay-and-sum is compared with published values on the PICMUS phantom:
+  11 steering angles gave the same lateral resolution as 75 angles, and 75
+  angles added only contrast. Any other beamformer can be scored beside it, on
+  simulated data or on PICMUS. Not a medical device.
+keywords:
+  - ultrasound
+  - beamforming
+  - plane-wave imaging
+  - delay-and-sum
+  - PICMUS
+  - gCNR
+  - image quality
+  - Doppler
+  - simulation
+  - signal processing
+  - benchmark

@@ -182,6 +182,11 @@ def cyst_scores(
     }
 
 
+def point_mask(x: np.ndarray, z: np.ndarray, position: tuple[float, float]) -> np.ndarray:
+    """Pixels of the square in which PICMUS searches a point: 1.8 mm to every side."""
+    return (np.abs(x - position[0]) < 1.8e-3) & (np.abs(z - position[1]) < 1.8e-3)[:, None]
+
+
 def _width_mm(profile: np.ndarray, axis: np.ndarray) -> float:
     """-6 dB width in mm of a profile over ``axis`` (m); NaN if its main lobe is cut off."""
     try:
@@ -194,9 +199,9 @@ def point_scores(
     envelope: np.ndarray, x: np.ndarray, z: np.ndarray, position: tuple[float, float]
 ) -> dict[str, float]:
     """-6 dB widths and place (mm) of the brightest pixel within 1.8 mm of ``position`` (m)."""
-    # The square search area of PICMUS around the expected position
-    columns = np.flatnonzero(np.abs(x - position[0]) < 1.8e-3)
-    rows = np.flatnonzero(np.abs(z - position[1]) < 1.8e-3)
+    # Rows and columns of the search area around the expected position
+    area = point_mask(x, z, position)
+    rows, columns = np.flatnonzero(area.any(axis=1)), np.flatnonzero(area.any(axis=0))
     patch = envelope[np.ix_(rows, columns)]
     row, column = np.unravel_index(np.argmax(patch), patch.shape)  # its brightest pixel
     return {

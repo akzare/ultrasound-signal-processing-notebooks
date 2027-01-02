@@ -8,7 +8,8 @@ file per finished task in a folder next to the output folder:
         fingerprint.json      the settings of the run these tasks belong to
         <task key>.pkl        the result of one finished task
 
-``run_tasks`` does all of it for a command. A new run refuses an earlier checkpoint folder, so
+``run_tasks`` does all of it for a command with a fixed list of tasks. ``Steps`` is for a command
+whose next task depends on the results so far. A new run refuses an earlier checkpoint folder, so
 finished work is never thrown away by mistake. With ``resume`` the settings must be the same as
 before, so tasks of different settings are never mixed. The folder is deleted after the results
 are written.
@@ -107,6 +108,32 @@ class Checkpoint:
         shutil.rmtree(self.folder)
 
 
+class Steps:
+    """Runs tasks one after the other and keeps every result on disk.
+
+    After a stop, the same code asks for the same tasks again and gets the finished results back.
+    """
+
+    def __init__(self, output: Path, fingerprint: dict, resume: bool) -> None:
+        if output.exists():  # never overwrite or mix results
+            raise FileExistsError(
+                f"{output} already exists: choose a new folder, or delete it first")
+        self.checkpoint = Checkpoint.open(output, fingerprint, resume)
+        self.results = self.checkpoint.load()
+        self.start = time.perf_counter()
+        if self.results:
+            print(f"resuming: {len(self.results)} tasks were finished earlier", flush=True)
+
+    def run(self, key: str, task: Callable[[], object], note: str = "") -> object:
+        """Result of the task ``key``: from the disk if it is finished, else from ``task()``."""
+        if key not in self.results:
+            self.results[key] = task()
+            self.checkpoint.save(key, self.results[key])  # at once, so a stopped run keeps it
+            minutes = (time.perf_counter() - self.start) / 60.0
+            print(f"{note}{key} done ({minutes:.1f} min)", flush=True)
+        return self.results[key]
+
+
 def run_tasks(
     output: Path,
     fingerprint: dict,
@@ -119,19 +146,7 @@ def run_tasks(
     ``tasks`` maps the key of each task to a function without arguments that returns its result.
     ``write`` gets the results by key, in the order of ``tasks``, and writes the output folder.
     """
-    if output.exists():  # never overwrite or mix results
-        raise FileExistsError(f"{output} already exists: choose a new folder, or delete it first")
-    checkpoint = Checkpoint.open(output, fingerprint, resume)
-    results = checkpoint.load()
-    if results:
-        print(f"resuming: {len(results)} of {len(tasks)} tasks were finished earlier", flush=True)
-    start = time.perf_counter()
-    for number, (key, task) in enumerate(tasks.items(), start=1):
-        if key in results:
-            continue  # finished before the stop
-        results[key] = task()
-        checkpoint.save(key, results[key])  # at once, so a stopped run keeps this task
-        minutes = (time.perf_counter() - start) / 60.0
-        print(f"[{number}/{len(tasks)}] {key} done ({minutes:.1f} min)", flush=True)
-    write({key: results[key] for key in tasks})
-    checkpoint.remove()  # the results are complete, so the tasks are no longer needed
+    steps = Steps(output, fingerprint, resume)
+    write({key: steps.run(key, task, f"[{number}/{len(tasks)}] ")
+           for number, (key, task) in enumerate(tasks.items(), start=1)})
+    steps.checkpoint.remove()  # the results are complete, so the tasks are no longer needed

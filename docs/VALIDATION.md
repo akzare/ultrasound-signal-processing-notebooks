@@ -6,20 +6,24 @@
 |---|---|
 | Attenuation | dB and Np/m values worked by hand; echo amplitude matches the path loss |
 | Pulse and echo | Requested bandwidth; frequency-domain echo equals the analytic delayed pulse; no wrap-around |
-| Simulator | Arrival time equals the geometric round trip |
+| Simulator | Arrival time equals the geometric round trip; the fast way agrees with a direct sum of echoes |
 | Beamforming | Point targets appear at their true position, including steered transmits |
 | Beamforming options | Without them, every bit is as before; finer sampling against the exactly delayed pulse; windows against SciPy; receive filter against its design; width of a point against the Fourier transform of the window |
 | SNR | Measured delay-and-sum gain matches `10 log10 N` |
 | gCNR and KS distance | Within 0.02 of the exact value for speckle; unchanged by log, square and power laws; bias in small regions as listed below |
 | Channel noise | The per-channel SNR of a tone in white noise; both measuring methods find a known noise within 0.7 dB, also with time-gain compensation; uneven gains and small delays are not counted as noise |
 | PICMUS stage | The download continues after an interruption and refuses a wrong checksum (local test server); loader, scores and gate limits on small synthetic files and images |
+| Scoring other beamformers | What the function receives; scores of a drawn image with known widths and contrast; our DAS, passed in as somebody else's function, reproduces its recorded scores |
+| DAS in whole numbers | Two models that share no code agree at every step; rounding, saturation and the integer square root by hand; the filter for I and Q against the exact pulse; every number fits its word at the corners of the image and for the largest possible samples; noise of the delay step and of the sample bits within 1 dB of the textbook value; very fine words within 0.05 dB and 0.2% of floating-point DAS |
+| Search for word lengths | The rule on a worked example, step by step; every limit passes exactly at its value; a stopped search ends with the same choice; PICMUS stays closed in quick runs and after a failed test |
+| Examples | The scripts print the numbers that the README shows |
 | Results on disk | A stopped run continues with the same results; other settings, changed files and existing folders are refused |
 | Doppler | Velocity round trip, aliasing, wall filter, and the full chain for both flow directions |
 | Independent references | Steered wave and its loss against a sum of small sources; channel data against a direct sum of echoes; delay-and-sum against the exact pulse; echo with loss against its closed form; wall filter and spectrogram against NumPy and SciPy |
 | Network | float32 and int8 TFLite outputs against Keras on a small model |
 | Notebooks | All six execute from a clean kernel |
 
-`scripts/mutation_check.py` plants 69 bugs; all are caught. It does not cover `deep.py`.
+`scripts/mutation_check.py` plants 120 bugs; all are caught. It does not cover `deep.py`.
 
 ## gCNR in small regions
 
@@ -94,6 +98,18 @@ Runs `noise-check-v1` and `picmus-v1`, code `040c55a`. The
 | Spacing of the phantom's wires (only reported) | Up to 0.83 mm from the 10 mm of the data sheet. The PICMUS list itself misses it by up to 0.69 mm. Our spacing agrees with the list within 0.15 mm |
 | Per-channel SNR of the phantom | **Not reliable** at either cyst |
 
+Ours / published ([Goudarzi et al. 2020](https://arxiv.org/abs/2012.00151)), for the phantom. Every value is
+the mean over the seven wires or both cysts. The limits were fixed before the run: widths within 10%, CNR
+within 1 dB.
+
+| Phantom | 1 angle | 11 angles | 75 angles |
+|---|---|---|---|
+| Lateral width, mm | 0.90 / 0.88 | 0.56 / 0.54 | 0.58 / 0.56 |
+| Axial width, mm | 0.58 / 0.57 | 0.57 / 0.56 | 0.57 / 0.56 |
+| CNR, dB | 8.27 / 8.15 | 11.36 / 11.25 | 12.99 / 12.00 |
+
+So 11 angles give the same lateral width as 75. The additional angles improve only the contrast.
+
 | gCNR, 1 / 11 / 75 angles | Ours, like the published images | Ours, with receive filter | Zhang et al. 2023 |
 |---|---|---|---|
 | Phantom | 0.85 / 0.93 / 0.96 | 0.84 / 0.93 / 0.95 | 0.87 / 0.94 / 0.95 |
@@ -148,6 +164,26 @@ What follows: if U2a is done, it uses the one free noise level that its plan all
 **Noise check.** On simulated phantoms the neighbour method is right within 1 dB up to 25 dB at 15 mm and up
 to 35 dB at 42.5 mm. The PR 1 noise levels 0.05 and 1.0 are 35.6 and 9.6 dB per channel. The simulated
 phantoms did not include what makes neighbours differ in the real data.
+
+## Scores of another beamformer
+
+`us_sim.beamformer_score` compares any beamformer with our DAS. `examples/my_beamformer.py` uses it for a
+simpler DAS, with all 128 elements at every depth and equal weights. Recorded on 2027-01-01, as our DAS /
+the example:
+
+| Score | Simulated, 1 angle | Simulated, 11 angles | PICMUS phantom, 1 angle | PICMUS phantom, 11 angles |
+|---|---|---|---|---|
+| Lateral width, mm | 0.74 / 0.32 | 0.48 / 0.29 | 0.90 / 1.19 | 0.56 / 0.60 |
+| Axial width, mm | 0.40 / 0.39 | 0.40 / 0.40 | 0.58 / 0.59 | 0.57 / 0.59 |
+| CNR, dB | 10.22 / 9.19 | 13.67 / 13.32 | 8.27 / 4.74 | 11.36 / 7.94 |
+| gCNR | 0.91 / 0.88 | 0.99 / 0.98 | 0.85 / 0.66 | 0.93 / 0.80 |
+| KS distance | 0.91 / 0.88 | 0.99 / 0.98 | 0.85 / 0.66 | 0.94 / 0.81 |
+
+- **The simulation did not predict the phantom.** The example is much sharper there, but on the phantom it is
+  worse in every score. Why was not examined. A gain in simulation needs a check on measured data.
+- **Chance:** over five simulated phantoms (seeds 0 to 4), the scores of our DAS vary by at most 0.005 mm,
+  0.5 dB, 0.013 (gCNR) and 0.016 (KS distance). A small gain needs several seeds.
+- The example was run once on PICMUS and not changed afterwards.
 
 ## Not validated
 

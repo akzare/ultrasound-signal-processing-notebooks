@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Added delay-and-sum in whole numbers only (`us_sim.fixed_point`), which an FPGA could repeat bit for bit. In
+  progress: `us_sim.fixed_point_study` searches for the shortest word lengths on simulated phantoms,
+  `us_sim.fixed_point_confirm` tests them on new ones and once on PICMUS, `us_sim.fixed_point_analysis` makes
+  the tables, and `us_sim.fixed_point_vectors` writes test vectors. No study has run yet.
+- New README: the question, the main figure from the real PICMUS phantom, three results, and two commands
+  that need no download. The package layout, the quick start and the notebook results moved to
+  `docs/PACKAGE_GUIDE.md`. Added `CITATION.cff`.
+- Added `us_sim.beamformer_score`: it scores any plane-wave beamformer beside our delay-and-sum, on simulated
+  data or on PICMUS. `examples/my_beamformer.py` shows how.
+- Added `examples/first_image.py`, which simulates, forms and measures an image in about 20 seconds, and
+  `examples/picmus_figure.py`, which draws the README figure from the recorded run.
+- Added `fast=True` to `simulate.channel_data`, for phantoms with many scatterers. It is off by default, and
+  without it every result is the same bit for bit.
+- `docs/VALIDATION.md` now lists the widths and the CNR of the phantom beside the published ones.
+- Changed the licence from an educational, non-commercial one (`LICENSE.md`) to MIT (`LICENSE`).
 - Fixed `image.gcnr`: it compared equal-width bins of the raw envelope, so the score changed with the
   display scale. It now compares pixel ranks in 30 equally filled bins (before: 100 equal-width bins).
 - Added `image.ks_distance`, the same comparison without bins.
