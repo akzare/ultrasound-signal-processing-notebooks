@@ -88,4 +88,4 @@ legacy/        the original notebook, unmodified
 
 ## Licence
 
-See [LICENSE.md](LICENSE.md): educational and non-commercial use.
+The code and the documents are under the [MIT License](LICENSE).
