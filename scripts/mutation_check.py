@@ -5,6 +5,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]  # repository root
+# The unit tests, without the two slow files that run the notebooks and the network
+TESTS = [path for path in sorted(ROOT.glob("tests/test_*.py"))
+         if path.name not in ("test_notebooks.py", "test_deep.py")]
 # One planted bug per entry: file in src/us_sim, correct code, wrong code
 MUTANTS = [
     ("acoustics.py", "* 100.0)\n", "* 1.0)\n"),
@@ -21,8 +24,12 @@ MUTANTS = [
     # Loss over c times the arrival time: the original defect for steered waves
     ("simulate.py", "down = scatterers[:, 2] / np.cos(angle)", "down = c * t_tx"),
     ("simulate.py", "gain * np.sinc(element_width * sin_t * f0 / c) * cos_t", "gain"),
-    ("beamform.py", "sample = (t_tx + r / c) * fs", "sample = (t_tx - r / c) * fs"),
-    ("beamform.py", "total += w * value", "total += w * value.real"),
+    ("beamform.py", "sample = (t_tx[used] + r / c) * fs", "sample = (t_tx[used] - r / c) * fs"),
+    ("beamform.py", "total[used] += w[used] * value", "total[used] += w[used] * value.real"),
+    ("beamform.py", "(u - 0.75) / 0.25", "(u - 0.5) / 0.5"),
+    ("beamform.py", "skirt = 0.2 * (high - low)", "skirt = 0.4 * (high - low)"),
+    ("beamform.py", "n_fft * upsample, axis=-1) * upsample", "n_fft * upsample, axis=-1)"),
+    ("beamform.py", "if normalise:", "if True:"),
     ("beamform.py", "/ len(angles)", ""),
     # Largest |x| or |y| instead of the distance: drops the corners of a matrix array
     ("beamform.py", "np.max(np.hypot(elements[:, 0], elements[:, 1]))", "np.max(np.abs(elements[:, :2]))"),
@@ -35,6 +42,40 @@ MUTANTS = [
     ("image.py", "(_share_below(inside, pixels) + _share_below(outside, pixels)) / 2.0",
      "(pixels - pixels.min()) / np.ptp(pixels)"),
     ("image.py", 'method="asymp").statistic', 'method="asymp").pvalue'),
+    ("channel_noise.py", "return 0.665 * f0, 1.335 * f0", "return 0.5 * f0, 1.5 * f0"),
+    ("channel_noise.py", "distance >= 2.0 * radius", "distance >= 1.0 * radius"),
+    ("channel_noise.py", "/ fs * c / 2.0", "/ fs * c"),
+    ("channel_noise.py", "< 1.5 * pitch", "< 9.5 * pitch"),
+    # Compares the wrong waves: echo then counts as noise
+    ("channel_noise.py", "step = pitch / way", "step = -pitch / way"),
+    ("channel_noise.py", "common = np.abs(cross)", "common = cross.real"),
+    ("channel_noise.py", "* mean_power / noise_gain", "* mean_power"),
+    ("channel_noise.py", "* len(depths)) / 2.0", "* len(depths))"),
+    # Ignores time-gain compensation
+    ("channel_noise.py", "ratio = quiet[:, gate].mean() / quiet[:, deep].mean()", "ratio = 1.0"),
+    ("channel_noise.py", "max(total_power - noise_power, 0.0)", "total_power"),
+    ("channel_noise.py", "(square[part].mean() - noise)", "square[part].mean()"),
+    ("noise_check.py", "((drawn_db - level) / 20.0)", "((drawn_db - level) / 10.0)"),
+    ("noise_check_analysis.py", "for row in same]) - level", "for row in same])"),
+    ("noise_check_analysis.py", "break  # a higher", "continue  # a higher"),
+    ("noise_check_analysis.py", "20.0 * np.log10(r)", "10.0 * np.log10(r)"),
+    ("picmus.py", "np.arange(387) * WAVELENGTH / 3.0", "np.arange(387) * WAVELENGTH / 4.0"),
+    ("picmus.py", "margin = 1.206 * WAVELENGTH", "margin = 0.5 * WAVELENGTH"),
+    ("picmus.py", "_width_mm(patch[row], x[columns])", "_width_mm(patch[:, column], z[rows])"),
+    ("picmus.py", "- lead).max() > 0.1 / fs", "- lead).max() > 1e9 / fs"),
+    ("fetch_picmus.py", "continues = answer.status == 206", "continues = True"),
+    ("fetch_picmus.py", "f\"bytes={have}-\"", "f\"bytes={have + 1}-\""),
+    ("fetch_picmus.py", "if file_sha256(part) != file.sha256:", "if False:"),
+    ("checkpoint.py", "if key in results:", "if False:"),
+    ("checkpoint.py", "if not resume:", "if False:"),
+    ("checkpoint.py", "(saved.read_text(encoding=\"utf-8\"))) != text:", "(text)) != text:"),
+    ("runs.py", "if file_sha256(folder / name) != checksum:", "if False:"),
+    ("picmus_validation.py", "sums.get(name, 0) + image", "image"),
+    ("picmus_validation.py", "\"published\": {\"normalise\": False}", "\"published\": {}"),
+    ("picmus_analysis.py", "np.abs(found - true - shift)", "np.abs(found - true + 0 * shift)"),
+    ("picmus_analysis.py", "else WIDTH_LIMIT * published", "else WIDTH_LIMIT"),
+    ("picmus_analysis.py", "if not abs(snr - second) <= AGREEMENT_DB:", "if False:"),
+    ("picmus_analysis.py", "elif snr > limit:", "elif False:"),
     ("doppler.py", "return 2.0 * v * f0", "return v * f0"),
     ("doppler.py", "iq[..., 1:] * np.conj(iq[..., :-1])", "np.conj(iq[..., 1:]) * iq[..., :-1]"),
     ("doppler.py", "return iq - (iq @ q) @ q.T", "return iq"),
@@ -58,12 +99,15 @@ def main() -> int:
             print(f"BAD PATTERN {name}: {old!r}")
             missed += 1
             continue
+        # The test files that use this module come first: they find the bug soonest
+        module = name.removesuffix(".py")
+        tests = sorted(TESTS, key=lambda test: module not in test.read_text(encoding="utf-8"))
         path.write_text(code.replace(old, new), encoding="utf-8")  # plant the bug
         try:
             # Run the fast unit tests and stop at the first failure (-x)
             result = subprocess.run(
                 [sys.executable, "-B", "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider",
-                 "--ignore=tests/test_notebooks.py", "--ignore=tests/test_deep.py"],
+                 *tests],
                 cwd=ROOT, capture_output=True,
             )
         finally:

@@ -1,6 +1,9 @@
 # Proposal: machine learning for few-angle ultrasound beamforming
 
-- **Status:** approved with changes on 2026-12-30. PR 1 is done. U1 has not started, and U3 is not approved.
+- **Status (2027-01-01):** PR 1 and U1 are done and accepted, see the
+  [U1 report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01).
+  **U4 (fixed-point DAS) is next**, starting with its plan. **U2a, U2b and U3 are postponed, not cancelled.**
+  U3 is not approved either.
   This document answers a brief by the owner, called "the brief" below.
 - **See also:** [how the algorithms work](ML_BEAMFORMING_ALGORITHM_AND_MODEL.md) and
   [every run command](ML_BEAMFORMING_COMMANDS.md).
@@ -16,6 +19,8 @@
 The groundwork is worth doing without any ML: it is this repository's first comparison with measured
 data, and it shows whether better receive weights could help at all. I expect the U2a gate to fail. That
 is a guess, and the reason to run U2a first. If time is left, do the fixed-point study (U4) before any ML.
+
+*Order since 2027-01-01: U4 comes next. U2a, U2b and U3 are postponed.*
 
 **Is a learned beamformer the best way to add ML here?** The brief's method is right, its target is
 not. In the [SerDes project](https://github.com/akzare/serdes-simulator), ML only helps to choose a
@@ -42,7 +47,7 @@ PR 1, U1 and U2a, with one result: how far tuned DAS is from the best fixed rece
 | gCNR decides U3 | Smoothing wins on gCNR. Averaging two speckle cells lifts the brief's 0.51 to 0.69, more than 3 angles do (0.67). It lifts the phantom's 0.87 to 0.97, more than 75 angles do (*estimate*) | Smoothed DAS becomes an opponent, and methods are compared at equal speckle size |
 | Phantom data decides the gates | PICMUS has two anechoic cysts and at most four grey targets | Simulation decides, measured data can veto |
 | The noisy gap is mostly missing energy | Part of it is probably a missing receive filter. With white noise at 40 MHz sampling, as in notebook 03, the noise reaches 20 MHz but the pulse fills only about 3 MHz. A filter is worth about 8 dB, 15 angles about 12 dB (*estimate*) | Same receive filter for every method |
-| Points within half a wavelength of stated positions | PICMUS states none for its measured wires; it used its own DAS as the reference | Check the wire spacing instead |
+| Points within half a wavelength of stated positions | PICMUS states none for its measured wires; it used its own DAS as the reference | Compare the wires with the PICMUS list, and only report their spacing ([decision 10](#10-decisions-for-the-owner)) |
 | Quantile bins fix gCNR | They are biased: two identical regions with 500 independent samples score 0.24 with 100 bins (measured) | Ranks, 30 bins and a bin-free check (done in PR 1) |
 | Bounded weights prevent invented structure | 64 free weights can still sum to zero and paint a dark hole | Tighter weights (section 6) and a false-dark test |
 | U1 is one PR | The gCNR fix needs no data and corrects a wrong statement in notebook 03 | A separate first PR (done) |
@@ -84,8 +89,9 @@ computed from the same data, smoothing as an opponent, and a direct count of inv
 | CUBDL | Deferred | – | Signed agreement |
 
 - **Source:** the Hugging Face copy [`zeahub/picmus`](https://huggingface.co/datasets/zeahub/picmus),
-  commit `0f44692`, a conversion of the original files. The fetch script pins the commit and the SHA-256
-  of each file. No data is committed; CI uses a small synthetic file.
+  commit `0f44692`, a conversion of the original files. The download command pins the commit and the
+  SHA-256 of each file, and it continues after an interruption. No data is committed; the tests use small
+  synthetic files.
 - **What PICMUS can support:** a 4 mm cyst holds about 16 independent speckle cells at 1 angle, so its
   gCNR has a standard error of about 0.04 (simulated speckle, PR 1). That is more than the 0.03 that U3
   looks for. Two wins out of two regions give p = 0.5, and six out of six give p = 0.03. PICMUS can show
@@ -95,22 +101,22 @@ computed from the same data, smoothing as an opponent, and a direct count of inv
 
 ```mermaid
 flowchart LR
-    P1["PR 1, done<br/>fix gCNR"] --> U1["U1<br/>check DAS<br/>on PICMUS"] --> G1{"U2a gate<br/>room for better<br/>fixed weights?"}
+    P1["PR 1, done<br/>fix gCNR"] --> U1["U1, done<br/>check DAS<br/>on PICMUS"] --> G1{"U2a gate, postponed<br/>room for better<br/>fixed weights?"}
     G1 -- no --> R1["Publish: no useful room<br/>for fixed receive weights<br/>in this simulator"]
-    G1 -- yes --> G2{"U2b gate<br/>more than CF, MV and<br/>window selection use?"}
+    G1 -- yes --> G2{"U2b gate, postponed<br/>more than CF, MV and<br/>window selection use?"}
     G2 -- no --> R2["Publish: classical methods<br/>already use the room"]
-    G2 -- yes --> U3["U3, not approved<br/>one small<br/>learned method"]
-    U1 --> U4["U4<br/>fixed-point DAS<br/>(before U3)"]
+    G2 -- yes --> U3["U3, postponed<br/>one small<br/>learned method"]
+    U1 --> U4["U4, next<br/>fixed-point DAS"]
 ```
 
 | Stage | Files | Agent time | To review |
 |---|---|---|---|
 | PR 1 | `image.py`, `gcnr_bias.py`, `gcnr_bias_analysis.py`, notebook 03, comments and audit fixes in all modules | Done | 1,200 lines |
-| U1 | `picmus.py`, `picmus_validation.py`, `picmus_analysis.py`, options in `beamform.py`, `scripts/fetch_picmus.py`, `data` extra | 1.5 h | 500 lines |
-| U2a | `ceiling.py`, `ceiling_study.py`, `ceiling_analysis.py` | 1 h, plus 1 h of computing | 500 lines |
-| U2b | `adaptive.py`, methods added to the study and its analysis | 45 min, plus computing | 350 lines |
-| U4 | `fixed_point.py`, `fixed_point_study.py`, `fixed_point_analysis.py` | 1.5 h | 400 lines |
-| U3 | `window_mixer.py`, its training and its evaluation | 2 h, plus training | 600 lines |
+| U1 | `picmus.py`, `fetch_picmus.py`, `picmus_validation.py`, `picmus_analysis.py`, `channel_noise.py`, `noise_check.py`, `noise_check_analysis.py`, `checkpoint.py`, `runs.py`, options in `beamform.py`, `data` extra | Done | 1,600 lines, plus 750 lines of tests |
+| U2a | `ceiling.py`, `ceiling_study.py`, `ceiling_analysis.py` | Postponed. 1 h, plus 1 h of computing | 500 lines |
+| U2b | `adaptive.py`, methods added to the study and its analysis | Postponed. 45 min, plus computing | 350 lines |
+| U4 | `fixed_point.py`, `fixed_point_study.py`, `fixed_point_analysis.py` | Next. 1.5 h | 400 lines |
+| U3 | `window_mixer.py`, its training and its evaluation | Postponed. 2 h, plus training | 600 lines |
 
 Modules are in `src/us_sim/`. Times and sizes are planning estimates; most of the time is test runs.
 
@@ -122,10 +128,31 @@ Modules are in `src/us_sim/`. Times and sizes are planning estimates; most of th
 - A data command writes raw scores and a manifest (commit, settings, seed, versions, checksum) into a new
   folder under `data/ml_beamforming/`. Data is never committed. `--quick` shows that the command works.
 - The owner runs the data commands, listed in [ML_BEAMFORMING_COMMANDS.md](ML_BEAMFORMING_COMMANDS.md).
+- **From U1 on:** a data run longer than 10 minutes keeps every finished task on disk and continues with
+  `--resume` after a stop. A download continues after an interruption and verifies each file's checksum.
 - A separate analysis tool makes the tables and the gate decision from that folder. It can be repeated
   without measuring again.
 - Every new function gets an independent reference test and a planted bug.
 - [ML_BEAMFORMING_ALGORITHM_AND_MODEL.md](ML_BEAMFORMING_ALGORITHM_AND_MODEL.md) is updated with each stage.
+
+### Noise level: one definition for simulation and phantom
+
+Fixed on 2026-12-31, before any run that uses it. U2a must use a level that U1 can also measure on real
+data.
+
+> **Per-channel SNR, in dB:** speckle signal power divided by noise power on a single channel, in background
+> speckle at the lesion's depth, after the common receive filter and before beamforming.
+
+- **Set once per phantom**, from the 0° transmission. The noise power is then the same for all angles and
+  elements. The only exception is the energy test, which raises the noise rms by √N.
+- **In simulation**, it is calculated from the separate signal and noise.
+- **On PICMUS (U1)**, the noise power is estimated separately and subtracted. U1 reports the method and its
+  uncertainty. The method is checked first on simulated data with a known SNR. With time-gain
+  compensation the noise changes with depth, so it is measured at the lesion's depth.
+- **If U1 cannot measure it reliably**, the report says so, and U2a uses the one free noise level of its
+  reality check.
+- **Comparison with PR 1:** U1 also reports the noise level that PR 1 used, the rms of the noise divided by
+  the rms of the noise-free channel data over the whole record.
 
 ### PR 1: gCNR fix (done)
 
@@ -138,7 +165,8 @@ Modules are in `src/us_sim/`. Times and sizes are planning estimates; most of th
 - **Results:** notebook 03 reads 0.95 at 1 angle (as before) and 0.98 at 7 angles (before: 0.97). Two
   identical regions with 16, 30 or 60 speckle cells score 0.18, 0.14 or 0.10 instead of 0. From 6 dB
   contrast on, the bias is at most 0.02. The KS distance is biased less. All tables are in
-  [VALIDATION.md](../VALIDATION.md#gcnr-in-small-regions).
+  [VALIDATION.md](../VALIDATION.md#gcnr-in-small-regions). The owner repeated the run with the same seed on
+  another machine (Linux, Python 3.13), and every entry matches.
 
 | DAS rows of the brief, 1 / 3 / 5 / 15 angles | Rerun | Brief |
 |---|---|---|
@@ -146,29 +174,67 @@ Modules are in `src/us_sim/`. Times and sizes are planning estimates; most of th
 | gCNR, noise 1.0 | 0.40 / 0.56 / 0.63 / 0.80 | 0.51 / 0.67 / 0.71 / 0.85 |
 
 The noisy rows differ because the brief does not say how it measured the noise level. With 0.75 times our
-level, all four values agree within 0.01. U2a must define its noise level.
+level, all four values agree within 0.01. U1 and U2a use the noise level defined above.
 
 ### U1: does our DAS work on data we did not generate?
 
-- **Change:** a PICMUS loader and three `das` options (Tukey window, upsampling, receive filter). The
-  report also measures the channel noise of the phantom data, which U2a needs.
-- **Tests:** upsampling against an exactly delayed sine; the window against SciPy; the filter against its
+- **Change:** a PICMUS download and loader, four `das` options (Tukey window, upsampling, receive filter,
+  sum without division by the weights), and a measurement of the channel noise, which U2a needs.
+- **Tests:** upsampling against an exactly delayed pulse; the window against SciPy; the filter against its
   design; old results unchanged with the options off; a wrong checksum is refused.
 - **Gate, image quality:** widths within 10% and contrast-to-noise ratio (CNR) within 1 dB of the values
   below, at the same window and f-number. That is at least twice the spread between the two sources.
-- **Gate, geometry:** wires at the phantom's data-sheet spacing within one wavelength (0.30 mm), the
-  limit PICMUS used. Simulated points within half a wavelength of their true positions, if we can find
-  them: they are in neither the paper's text nor the copy. Otherwise, check their spacing.
+- **Gate, geometry:** simulated points within half a wavelength (0.15 mm) of their true positions, and the
+  phantom's wires within one wavelength (0.30 mm) of the PICMUS list, the limit PICMUS used. Their spacing
+  is only reported ([decision 10](#10-decisions-for-the-owner)), because the PICMUS list itself misses the
+  10 mm of the data sheet by up to 0.69 mm.
 
 | DAS, 1 / 11 / 75 angles (Goudarzi et al., f/1.75, Tukey 25%) | Lateral width, mm | Axial width, mm | CNR, dB |
 |---|---|---|---|
 | Simulated | 0.82 / 0.54 / 0.56 | 0.40 / 0.40 / 0.40 | 9.95 / 12.48 / 15.55 |
 | Phantom | 0.88 / 0.54 / 0.56 | 0.57 / 0.56 / 0.56 | 8.15 / 11.25 / 12.0 |
 
+**Settled before the run (2026-12-31).** The [2016 code](https://github.com/BaolinSun/picmus) and the
+[later toolbox](https://github.com/sumner15/picmus) of the challenge answer most open questions:
+
+| Question | Answer |
+|---|---|
+| How were the published images made? | f/1.75, Tukey 25%, no receive filter, and the sum is not divided by the weights. The gate uses images made the same way. A second set, with our receive filter and divided by the weights, is the reference for U2a |
+| How were they scored? | CNR of the image in dB, with the regions of the code. Widths at -6 dB through the brightest pixel within 1.8 mm of each target. Every score is the mean over all targets |
+| Where are the phantom's targets? | The later toolbox lists 7 wires and 2 cysts of 2 mm radius, at 15.05 and 42.55 mm depth. All nine positions are pixels of the published image, so they were read from it. They show whether our DAS agrees with the one of PICMUS, not where the wires really are |
+| Where are the simulated targets? | Not published as numbers. Read off the published images and the evaluation code: 20 points on a 5 mm grid, and 9 cysts of 4 mm radius |
+| How deep are simulated points in the image? | PICMUS expects them 0.2 mm deeper, because of the lens and the loss in the medium. We do the same, and also report the error without it |
+| Are the wires at the data-sheet spacing? | No. In the PICMUS list they are 9.3 to 9.5 mm apart, but the [data sheet](https://www.sunnuclear.com/uploads/documents/datasheets/MKTG-3208-040GSE-DS_11272473.pdf) of the phantom (040GSE) says 10 mm for the vertical row. Even perfect images would miss the approved limit |
+| Is a wrong sound speed the reason? | No. It would have to be 6% off. In a quick simulation, that makes the wires twice as wide at 75 angles, but the published widths of phantom and simulation are equal |
+
+**Channel noise.** Two methods that share no assumption measure the noise of the phantom data at the depth
+of both cysts ([how they work](ML_BEAMFORMING_ALGORITHM_AND_MODEL.md#36-noise-on-single-channels)):
+
+1. **Neighbouring elements** (main method): two neighbours record the same echo if the wave comes from a
+   slightly different direction for the second one. What still differs is noise.
+2. **Quiet band** (second method): the noise in a deep, echo-free part of the record, carried to the cyst's
+   depth by a frequency band that holds no echo.
+
+The noise check comes first: both methods measure simulated phantoms with a known SNR from 0 to 35 dB. It
+includes time-gain compensation, coloured noise, a sound speed that is 2% wrong and echoes that arrive
+0.3 µs late. An error of 3% would already make the wires a fifth wider, which the published widths rule out.
+
+> **Rule, fixed before the run:** the measured SNR is reliable if both methods agree within 3 dB, and if it
+> lies in the range where the main method had a mean error of at most 1 dB in every case of the noise check.
+> Otherwise the report says "not reliable" and why, and U2a uses its one free noise level.
+
+**Result (2027-01-01), accepted by the owner.** Image quality and the simulated points pass. The phantom's
+wires fail against the PICMUS list, and the gate stays failed. Most of their error is one common offset of
+unknown cause, and the evidence points away from our beamformer. The noise is not reliable, so U2a would use
+its one free noise level. Details are in the
+[report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01).
+
 ### U2a: is there room for better fixed receive weights?
 
+**Postponed on 2027-01-01, not cancelled.**
+
 - **Compared:** DAS with a tuned window and f-number, smoothed DAS, and the ceiling, at 1, 3, 5 and 15
-  angles and three noise levels around the one measured in U1.
+  angles and three noise levels around the per-channel SNR measured in U1.
 - **Ceiling:** in simulation we know the statistics of the channel data inside and outside a lesion. The
   fixed receive weights that separate the two best follow from an eigenvalue problem, without training.
   They keep normal speckle, so the comparison is fair.
@@ -179,7 +245,7 @@ level, all four values agree within 0.01. U2a must define its noise level.
   development set changes its score by less than 0.01.
 - **Scenes:** at least 40 phantoms with at least 25 scatterers per speckle cell. Methods are compared with
   the same number of speckle cells and the same pixel grid, because both change the score (PR 1).
-- **Energy test:** repeat DAS at N angles with the noise raised by √N, so that all angles together use the
+- **Energy test:** repeat DAS at N angles with the noise rms raised by √N, so that all angles together use the
   energy of one. The advantage that remains is transmit focusing, which 1-angle data does not contain.
 - **Sound-speed test:** assume a sound speed that is wrong by 0, 3 or 5%. Compare DAS at the true speed (the
   ceiling) with DAS after a search for the speed that gives the highest coherence.
@@ -188,13 +254,16 @@ level, all four values agree within 0.01. U2a must define its noise level.
 - **Tests:** for an on-axis echo in equal, independent noise, the best weights are uniform; with a known
   covariance, the scored speckle matches the exact gCNR; on development data no window reaches a higher
   power ratio than the ceiling.
-- **Gate:** at 1 or 3 angles and equal speckle size, the ceiling is at least 0.05 gCNR above the better of
-  tuned and smoothed DAS, with a lower 95% limit above 0.03. The sound-speed test uses the same rule.
+- **Gate:** at 1 or 3 angles and equal speckle size, the KS distance of the ceiling is at least 0.05 above
+  the better of tuned and smoothed DAS, with a lower 95% limit above 0.03. gCNR is reported beside it. The
+  sound-speed test uses the same rule.
 - **If the gate fails, we publish:** "no useful room for fixed receive weights in this simulator", with the
   table. That is not "classical methods are enough": weights that change from pixel to pixel can pass this
   ceiling, and they were not tested.
 
 ### U2b: do classical adaptive methods already use the room? (only if U2a passes)
+
+**Postponed on 2027-01-01, not cancelled.**
 
 - **Methods:** CF, MV and window selection, under the U2a conditions and tuned on its development
   scatterers.
@@ -205,6 +274,8 @@ level, all four values agree within 0.01. U2a must define its noise level.
 
 ### U4: fixed-point DAS (before U3)
 
+**Next since 2027-01-01.** A detailed plan comes first, then the code.
+
 - **Study:** delay step from 1 to 1/32 sample, 8 to 16-bit samples, 4 to 12-bit weights, accumulator size.
 - **Tests:** wide words reproduce floating-point DAS; the noise floor is within 1 dB of the textbook value.
 - **Result:** the smallest formats that keep gCNR within 0.01, widths within 2% and contrast within
@@ -212,7 +283,7 @@ level, all four values agree within 0.01. U2a must define its noise level.
 
 ### U3: one small learned method (not approved)
 
-Kept here for the decision after U2b.
+**Postponed on 2027-01-01, not cancelled.** Kept here for the decision after U2b.
 
 - **First check:** fit the model on the test scenes themselves. If even that gains less than 0.03, stop.
 - **Tests:** weights are never negative and sum to one; the output never exceeds the brightest classical
@@ -277,7 +348,7 @@ one, without an interval.
 
 | If this happens | We publish | Then |
 |---|---|---|
-| U1: DAS does not match the published values | The mismatch, in `VALIDATION.md` | Stop until it is explained |
+| U1: DAS does not match the published values | The mismatch, in `VALIDATION.md` | Stop until it is explained. This happened for the wire positions only. The owner accepted U1 with that gate failed (2027-01-01) |
 | U2a: the simulator cannot match the phantom values | That it cannot decide the question | No U2b, no U3 |
 | U2a: the ceiling gate fails | "No useful room for fixed receive weights in this simulator", with the table | No U2b, no U3. This is the most likely end |
 | U2b: the gate fails | "Classical methods already use the room", with the table | No U3 |
@@ -299,11 +370,13 @@ one, without an interval.
 
 | # | Decision | Answer |
 |---|---|---|
-| 1 | Approve PR 1, U1 and U2 only? | PR 1 only (done). U1 needs a separate go-ahead |
+| 1 | Approve PR 1, U1 and U2 only? | PR 1 and U1, both done. U2a and U2b are postponed, not cancelled (2027-01-01) |
 | 2 | Replace the many-angle gate with the ceiling gate? | Yes |
 | 3 | Include the sound-speed test? | Yes, in U2a |
-| 4 | Do U4 before U3? | Yes |
+| 4 | Do U4 before U3? | Yes. U4 is next, and U3 is postponed, not cancelled (2027-01-01) |
 | 5 | Use the Hugging Face copy of PICMUS? | Yes. The terms are confirmed at the original site |
 | 6 | Open the PICMUS contrast set to other methods only once? | Yes |
 | 7 | Who is the copyright holder in [LICENSE.md](../../LICENSE.md), and is the origin of the original material in [PROVENANCE.md](../PROVENANCE.md) confirmed? | **Open.** LICENSE.md stays unchanged until then |
-| 8 | New: let the KS distance decide the U2a gate, with gCNR beside it? | **Open.** Recommended: yes. It has no bins and a smaller bias in small regions |
+| 8 | Let the KS distance decide the U2a gate, with gCNR beside it? | Yes (2026-12-31). The limits stay at 0.05, with the lower 95% limit above 0.03. The KS distance has no bins and a smaller bias in small regions |
+| 9 | How is the noise level defined? | As per-channel SNR (2026-12-31), see [section 5](#noise-level-one-definition-for-simulation-and-phantom) |
+| 10 | Compare the phantom's wires with the positions in the PICMUS toolbox (within one wavelength), and only report their spacing? | Yes (2027-01-01). Proposed on 2026-12-31, before any run, because the data-sheet spacing does not fit the PICMUS list, see [U1](#u1-does-our-das-work-on-data-we-did-not-generate). For the phantom, this shows agreement with PICMUS only. The simulated points check the true geometry. **Result: failed, and kept as failed** |

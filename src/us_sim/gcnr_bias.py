@@ -19,18 +19,15 @@ import csv
 import hashlib
 import json
 import os
-import platform
-import subprocess
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-import scipy
 from scipy.ndimage import gaussian_filter
 
 from .image import gcnr, ks_distance
+from .runs import DATA_FOLDER, code_version, software_versions
 
-DATA_FOLDER = Path("data/ml_beamforming")  # default place for results, from the repository root
 RUN_VERSION = "gcnr-bias-v1"  # change it whenever the measurement changes
 COLUMNS = ("cells", "pixels_per_cell", "power_ratio", "pair", "gcnr", "ks_distance")
 
@@ -95,17 +92,6 @@ def measure(cells: int, power_ratios, pairs: int, blur_px: float = 3.0, seed: in
     return scores
 
 
-def code_version() -> str | None:
-    """Git commit of this code, ending in -dirty if files were changed since; None without git."""
-    command = ["git", "describe", "--always", "--dirty", "--abbrev=40", "--exclude=*"]
-    try:
-        folder = Path(__file__).parent
-        run = subprocess.run(command, cwd=folder, capture_output=True, text=True, check=True)
-    except (OSError, subprocess.CalledProcessError):
-        return None  # git is missing, or the code is not in a repository
-    return run.stdout.strip()
-
-
 def write_run(output: Path, pairs: int, seed: int, workers: int) -> None:
     """Measure every case and write scores.csv and manifest.json into the new folder ``output``."""
     if output.exists():  # never overwrite or mix results
@@ -136,8 +122,7 @@ def write_run(output: Path, pairs: int, seed: int, workers: int) -> None:
         "seed": seed,
         "cases": [{"cells": cells, "blur_px": blur, "power_ratios": ratios}
                   for cells, blur, ratios in CASES],
-        "versions": {"python": platform.python_version(), "numpy": np.__version__,
-                     "scipy": scipy.__version__},
+        "versions": software_versions(),
         "scores_sha256": hashlib.sha256((output / "scores.csv").read_bytes()).hexdigest(),
     }
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

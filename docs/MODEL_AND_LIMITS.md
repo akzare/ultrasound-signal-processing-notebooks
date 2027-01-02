@@ -1,6 +1,7 @@
 # Model and limits
 
-Educational code. Not a medical device and not validated on any measured data.
+Educational code. Not a medical device and compared with measured data only for
+delay-and-sum, on one phantom (see [VALIDATION.md](VALIDATION.md)).
 
 ## Channel-data simulator
 
@@ -26,7 +27,17 @@ The colour-flow phantom has only 1 to 2 per cell. Use at least 25 to compare ima
 
 **Interpolation.** `das` interpolates linearly between samples. At 5 MHz and 40 MHz sampling this lowers
 echoes by 0.4 to 0.5 dB and leaves an error of about 2 % of the peak. Fewer samples per period make both
-worse.
+worse: at 4 per period the loss reaches 3 dB. The option `upsample=8` removes it. It is off by default.
+
+## Noise of measured channel data
+
+`channel_noise` estimates the noise when only the sum of signal and noise is known. Its limits:
+
+- **Comparing neighbouring elements** needs many closely spaced steering angles, and it counts everything
+  that does not match as noise. Above a certain SNR its value is only a lower bound.
+- **The quiet band** needs a record that is long enough to have a part without echoes, and noise with the
+  same spectrum at every depth. It fails on data that were filtered before, like the PICMUS phantom data.
+- Only random noise counts as noise. Reverberation and other unwanted echoes count mostly as signal.
 
 ## Doppler
 

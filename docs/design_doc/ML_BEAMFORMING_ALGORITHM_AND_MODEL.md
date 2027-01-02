@@ -1,8 +1,10 @@
 # Plane-wave beamforming: algorithms and models
 
-**Status, 2026-12-30.** The simulator, the beamformer and the image scores are implemented and checked. The
-comparison with better receive weights and the learned method are planned, not built. Everything here is a
-software simulation, not measured hardware and not a medical device.
+**Status, 2027-01-01.** The simulator, the beamformer and the image scores are implemented and checked. The
+comparison with measured data (PICMUS, stage U1) was run, see its
+[report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01). Fixed-point DAS
+(U4) is next. The comparison with better receive weights (U2a, U2b) and the learned method (U3) are
+postponed, not cancelled. This is not a medical device.
 
 ## 1. The problem
 
@@ -27,13 +29,18 @@ flowchart LR
 | Word | Meaning |
 |---|---|
 | Channel data | The recorded signal of every element, before any image is formed |
+| Per-channel SNR | Speckle signal power divided by noise power on a single channel, in dB. The [proposal](ML_BEAMFORMING_PROPOSAL.md#noise-level-one-definition-for-simulation-and-phantom) has the exact definition |
 | Delay-and-sum (DAS) | The standard beamformer: undo the travel times, then add up the elements |
 | Receive weights, window | How much each element counts in that sum |
 | f-number | Depth divided by the width of the active part of the array |
+| Receive filter | Lets only the frequencies of the pulse pass, before beamforming |
+| Time-gain compensation (TGC) | A scanner amplifies late echoes more, because they are weaker. Their noise grows with them |
+| PICMUS | A public challenge (2016) with plane-wave data of a commercial phantom and of simulations |
 | Envelope | Brightness of a pixel before the display changes it |
 | Speckle | The grainy texture that many small scatterers make |
 | Speckle cell | One grain: the area over which speckle stays correlated |
 | Speckle SNR | Mean of the envelope divided by its standard deviation. Ideal speckle has 1.91 |
+| CNR | Contrast-to-noise ratio: difference of the mean brightness of two regions, divided by their scatter |
 | gCNR | How well a lesion separates from its background, from 0 (not at all) to 1 (completely) |
 | KS distance | Kolmogorov-Smirnov distance: the same question with a single brightness threshold and no bins |
 
@@ -87,6 +94,15 @@ u = sideways distance from pixel to element / (z / (2 f-number))
 - The active part of the array grows with depth, so the f-number and the lateral resolution stay constant.
 - Compounding averages the complex values, not the envelopes: true echoes add in phase, clutter does not.
 
+Four options are off by default. Stage U1 uses them:
+
+| Option of `das` | Effect |
+|---|---|
+| `window="tukey25"` | Equal weights; only the outer quarter of each half falls smoothly to 0 |
+| `upsample=8` | Puts 8 samples in place of one before the linear interpolation. At 4 samples per period, as in PICMUS, a pixel loses up to 3 dB without it |
+| `band=(low, high)` | Receive filter without delay. Its slopes are a fifth of the band wide |
+| `normalise=False` | Leaves out the division by the sum of the weights, like the PICMUS code |
+
 ### 3.3 Scores of an image
 
 [`image.py`](../../src/us_sim/image.py) compares the pixels inside a lesion with a ring around it
@@ -139,7 +155,105 @@ flowchart LR
     S -->|2,000 pairs| M["Mean score<br/>minus exact value<br/>= bias"]
 ```
 
-### 3.5 The network of notebook 06
+### 3.5 DAS on PICMUS
+
+[`picmus_validation.py`](../../src/us_sim/picmus_validation.py) forms images from data that this project did
+not generate, and [`picmus_analysis.py`](../../src/us_sim/picmus_analysis.py) compares them with published
+values. [`picmus.py`](../../src/us_sim/picmus.py) holds the file list, the positions of the targets, the
+published values and the scores.
+
+```mermaid
+flowchart LR
+    F["4 files:<br/>phantom and simulation,<br/>cysts and points"] --> C["Check checksum,<br/>angles and time zero"]
+    C --> P["Images like the<br/>published ones"]
+    C --> O["Images with our<br/>receive filter"]
+    P --> G["Gates: widths, CNR and<br/>positions against<br/>published values"]
+    O --> R["gCNR and KS distance,<br/>reference for U2a"]
+    C --> N["Noise of the phantom<br/>data (section 3.6)"]
+```
+
+| Item | Value |
+|---|---|
+| Array | 128 elements, 0.3 mm apart |
+| Pulse | 5.2 MHz, 4 samples per period |
+| Angles | 75 between -16 and 16 degrees. An image uses 1, 11 or all of them |
+| Images | 387 x 609 pixels, a third of a wavelength wide and a quarter high |
+| Both kinds of images | f/1.75, Tukey 25%, 8 times finer sampling |
+| Like the published ones | No receive filter, sum not divided by the weights |
+| With our receive filter | 3.5 to 7.0 MHz, sum divided by the weights |
+
+The scores follow the evaluation code of the challenge:
+
+- **Width:** at -6 dB, through the brightest pixel within 1.8 mm of the expected position.
+- **CNR:** from the image in dB. Around the edge of the cyst, a margin of about one resolution cell is left
+  out on both sides.
+
+```text
+CNR = 20 log10( |mean(inside) - mean(ring)| / sqrt((variance(inside) + variance(ring)) / 2) )
+```
+
+- Every score is the mean over all targets of an image.
+
+### 3.6 Noise on single channels
+
+**Why?** U2a compares beamformers at a certain noise level, and that level should be a real one. So U1
+measures it on the phantom data: the per-channel SNR in background speckle, at the depth of each cyst. In a
+simulation signal and noise are known separately. Measured data holds only their sum, so the noise is
+estimated first. What remains of the total power is signal:
+
+```text
+SNR = 10 log10((total power - noise power) / noise power)
+```
+
+[`channel_noise.py`](../../src/us_sim/channel_noise.py) estimates the noise power with two methods that
+share no assumption. Both use the elements beside the cysts, because the elements above a dark cyst receive
+less echo.
+
+**Method 1: neighbouring elements (main method).** Two neighbours would record the same speckle if the wave
+came from a slightly different direction for the second one. With 75 angles, that direction was measured
+too. What still differs is noise.
+
+```mermaid
+flowchart LR
+    A["Element 1:<br/>sum of the waves<br/>around one angle"] --> C["Share that both<br/>sums have in common"]
+    B["Element 2:<br/>the same, with sin(angle)<br/>larger by pitch / distance"] --> C
+    C --> N["The rest is noise"]
+    T["Total power,<br/>0 degree wave"] --> S["Per-channel SNR"]
+    N --> S
+```
+
+```text
+A, B   = sums of a group of waves, focused on a pixel midway between the two elements
+common = |sum(A x conj(B))| / sqrt(sum|A|^2 x sum|B|^2)          sums over depths and groups
+noise  = (1 - common) x mean(|A|^2, |B|^2) / (2 x sum of the squared wave weights)
+```
+
+- `pitch` is the distance between the elements, `distance` the way from the pixel to the element.
+- The factor 2 is there because the analytic signal has twice the power of the real one.
+- A different gain or a small delay between two elements is not counted as noise.
+- **Weakness:** everything that does not match counts as noise, for example after a wrong sound speed. So a
+  high SNR reads too low. Data without any noise reads about 36 dB at 15 mm and 43 dB at 42.5 mm (one
+  phantom).
+
+**Method 2: quiet band.** Below 108 mm the loss in the medium leaves no echo, so that part of the record is
+pure noise. A frequency band far below the pulse (0.5 to 1.6 MHz) holds no echo at any depth. It shows how
+much the noise changes from there to the cyst, which matters with time-gain compensation.
+
+```text
+noise at the cyst = noise in the deep part x (quiet band at the cyst / quiet band in the deep part)
+```
+
+- **Weakness:** it needs a record that is long enough, and noise with the same spectrum at every depth.
+- **On PICMUS it does not work:** the phantom data were filtered before they were published, so the quiet band
+  holds no noise.
+
+**Can it be trusted?** [`noise_check.py`](../../src/us_sim/noise_check.py) runs both methods on simulated
+phantoms with a known SNR, and [`noise_check_analysis.py`](../../src/us_sim/noise_check_analysis.py) finds
+the range where the main method is right within 1 dB. The
+[rule](ML_BEAMFORMING_PROPOSAL.md#u1-does-our-das-work-on-data-we-did-not-generate) is fixed before the run:
+a value counts only inside that range, and only if both methods agree within 3 dB.
+
+### 3.7 The network of notebook 06
 
 This is the only machine learning in the repository so far. It marks drawn blobs in synthetic images. It
 does not form images and is not part of the beamforming plan.
@@ -169,6 +283,7 @@ flowchart LR
 ## 4. What is planned
 
 The [proposal](ML_BEAMFORMING_PROPOSAL.md) has the details and gates. Nothing in this section is built.
+**U4 is next. U2a, U2b and U3 are postponed, not cancelled** (2027-01-01).
 
 **The ceiling (U2a).** In a simulation the statistics of the channel data are known. That gives the best
 possible fixed receive weights without any training. If tuned DAS is already close to them, no fixed set of
@@ -179,15 +294,15 @@ flowchart LR
     A["Development scatterers"] --> R["Covariance of the delayed channel<br/>data, inside and outside the lesion"]
     R --> E["Eigenvalue problem:<br/>weights with the largest<br/>power ratio"]
     E --> S["Score on other<br/>scatterers"]
-    W["Tuned and smoothed DAS,<br/>same aperture, directivity and filter"] --> C{"Ceiling at least<br/>0.05 gCNR higher?"}
+    W["Tuned and smoothed DAS,<br/>same aperture, directivity and filter"] --> C{"KS distance at least<br/>0.05 higher?"}
     S --> C
 ```
 
 | Method | Stage | Idea |
 |---|---|---|
-| Coherence factor, minimum variance, window selection | U2b, only if U2a passes | Classical weights that adapt to every pixel |
-| Mix of eight classical windows, chosen by a network with 344 parameters | U3, not approved | Learned weights that cannot make a pixel brighter than the brightest window does |
-| Fixed-point DAS | U4 | How few bits delays, samples and weights need |
+| Coherence factor, minimum variance, window selection | U2b, postponed; only if U2a passes | Classical weights that adapt to every pixel |
+| Mix of eight classical windows, chosen by a network with 344 parameters | U3, postponed and not approved | Learned weights that cannot make a pixel brighter than the brightest window does |
+| Fixed-point DAS | U4, next | How few bits delays, samples and weights need |
 
 ## 5. Roadmap and status
 
@@ -199,24 +314,32 @@ flowchart LR
     U2b --> U3["U3<br/>learned method"]
     U1 --> U4["U4<br/>fixed point"]
     classDef done fill:#d4edda,stroke:#2e7d32,color:#000
-    class P1 done
+    classDef now fill:#fff3cd,stroke:#b8860b,color:#000
+    classDef later fill:#eeeeee,stroke:#888888,color:#555,stroke-dasharray:4
+    class P1,U1 done
+    class U4 now
+    class U2a,U2b,U3 later
 ```
 
 | Stage | Question | Gate | Status |
 |---|---|---|---|
 | PR 1 | Is gCNR correct? | Within 0.02 of the exact value, unchanged by the display | Done (2026-12-30) |
-| U1 | Does our DAS work on data we did not generate? | Published PICMUS values | Waits for approval |
-| U2a | Is there room for better fixed receive weights? | Ceiling at least 0.05 gCNR above the best DAS | – |
-| U2b | Do classical adaptive methods already use the room? | The same rule with these methods included | – |
-| U4 | How many bits does DAS need? | gCNR within 0.01 | – |
-| U3 | Can a small network do better? | At least 0.03 gCNR above the best classical method | Not approved |
+| U1 | Does our DAS work on data we did not generate? | Published PICMUS values | Done and accepted (2027-01-01): widths and contrast pass, wire positions fail, noise not reliable. [Report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01) |
+| U2a | Is there room for better fixed receive weights? | KS distance of the ceiling at least 0.05 above the best DAS, gCNR beside it | Postponed, not cancelled |
+| U2b | Do classical adaptive methods already use the room? | The same rule with these methods included | Postponed, not cancelled |
+| U4 | How many bits does DAS need? | gCNR within 0.01, widths within 2%, contrast within 0.5 dB of floating-point DAS | Next; its plan comes first |
+| U3 | Can a small network do better? | At least 0.03 gCNR above the best classical method | Postponed, not cancelled; not approved |
 
 **History**
 
 | Date | Step | What changed |
 |---|---|---|
 | 2026-12-29 | Refactor (PR #1) | The `us_sim` package, six notebooks and tests replace one notebook |
-| 2026-12-30 | PR 1 of the proposal | Rank-based gCNR, KS distance, bias measurement, audit with two fixes, comments in all modules |
+| 2026-12-30 | PR 1 of the proposal (GitHub #2) | Rank-based gCNR, KS distance, bias measurement, audit with two fixes, comments in all modules |
+| 2026-12-31 | Decisions | The KS distance decides the U2a gate; the noise level is defined as per-channel SNR |
+| 2026-12-31 | U1, code | Options for `das`, PICMUS download and validation, measurement of the channel noise and its check, runs that can resume |
+| 2027-01-01 | U1, runs | Report in VALIDATION.md |
+| 2027-01-01 | Decisions | U1 accepted with the wire gate failed; wires are compared with the PICMUS list; U4 is next; U2a, U2b and U3 are postponed |
 
 This document is updated after each stage.
 
@@ -230,6 +353,7 @@ This document is updated after each stage.
 | The same with noise equal to the echo rms | gCNR 0.40 / 0.56 / 0.63 / 0.80 |
 | Bias with 16 / 30 / 60 speckle cells and no contrast | gCNR +0.18 / +0.14 / +0.10, KS distance +0.14 / +0.11 / +0.08 |
 | Bias with 6 dB contrast or more | At most 0.02 |
+| PICMUS phantom, 1 / 11 / 75 angles | gCNR 0.85 / 0.93 / 0.96, published 0.87 / 0.94 / 0.95 |
 
 **What this means**
 
@@ -246,6 +370,11 @@ This document is updated after each stage.
 | Beamformer | [`beamform.py`](../../src/us_sim/beamform.py) |
 | Scores | [`image.py`](../../src/us_sim/image.py) |
 | Bias: measurement and analysis | [`gcnr_bias.py`](../../src/us_sim/gcnr_bias.py), [`gcnr_bias_analysis.py`](../../src/us_sim/gcnr_bias_analysis.py) |
+| PICMUS: data set and download | [`picmus.py`](../../src/us_sim/picmus.py), [`fetch_picmus.py`](../../src/us_sim/fetch_picmus.py) |
+| PICMUS: images and analysis | [`picmus_validation.py`](../../src/us_sim/picmus_validation.py), [`picmus_analysis.py`](../../src/us_sim/picmus_analysis.py) |
+| Channel noise | [`channel_noise.py`](../../src/us_sim/channel_noise.py) |
+| Noise check: measurement and analysis | [`noise_check.py`](../../src/us_sim/noise_check.py), [`noise_check_analysis.py`](../../src/us_sim/noise_check_analysis.py) |
+| Result folders and resuming | [`runs.py`](../../src/us_sim/runs.py), [`checkpoint.py`](../../src/us_sim/checkpoint.py) |
 | Lesion images and network | [`lesions.py`](../../src/us_sim/lesions.py), [`deep.py`](../../src/us_sim/deep.py) |
 | Colour flow | [`flow.py`](../../src/us_sim/flow.py), [`doppler.py`](../../src/us_sim/doppler.py) |
 | Checks against independent references | [`test_references.py`](../../tests/test_references.py) |

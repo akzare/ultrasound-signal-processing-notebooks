@@ -8,14 +8,18 @@
 | Pulse and echo | Requested bandwidth; frequency-domain echo equals the analytic delayed pulse; no wrap-around |
 | Simulator | Arrival time equals the geometric round trip |
 | Beamforming | Point targets appear at their true position, including steered transmits |
+| Beamforming options | Without them, every bit is as before; finer sampling against the exactly delayed pulse; windows against SciPy; receive filter against its design; width of a point against the Fourier transform of the window |
 | SNR | Measured delay-and-sum gain matches `10 log10 N` |
 | gCNR and KS distance | Within 0.02 of the exact value for speckle; unchanged by log, square and power laws; bias in small regions as listed below |
+| Channel noise | The per-channel SNR of a tone in white noise; both measuring methods find a known noise within 0.7 dB, also with time-gain compensation; uneven gains and small delays are not counted as noise |
+| PICMUS stage | The download continues after an interruption and refuses a wrong checksum (local test server); loader, scores and gate limits on small synthetic files and images |
+| Results on disk | A stopped run continues with the same results; other settings, changed files and existing folders are refused |
 | Doppler | Velocity round trip, aliasing, wall filter, and the full chain for both flow directions |
 | Independent references | Steered wave and its loss against a sum of small sources; channel data against a direct sum of echoes; delay-and-sum against the exact pulse; echo with loss against its closed form; wall filter and spectrogram against NumPy and SciPy |
 | Network | float32 and int8 TFLite outputs against Keras on a small model |
 | Notebooks | All six execute from a clean kernel |
 
-`scripts/mutation_check.py` plants 33 bugs; all are caught. It does not cover `deep.py`.
+`scripts/mutation_check.py` plants 69 bugs; all are caught. It does not cover `deep.py`.
 
 ## gCNR in small regions
 
@@ -77,7 +81,77 @@ Checked once, no defect found:
 Two properties of the simulated data are limits, not defects: sparse speckle and linear interpolation.
 [MODEL_AND_LIMITS.md](MODEL_AND_LIMITS.md) gives the numbers.
 
+## DAS on measured data: PICMUS (stage U1, 2027-01-01)
+
+Runs `noise-check-v1` and `picmus-v1`, code `040c55a`. The
+[commands](design_doc/ML_BEAMFORMING_COMMANDS.md#6-picmus-validation) repeat them.
+
+| Question | Result |
+|---|---|
+| Image quality (gate) | **Pass**, all 18 values. Widths within 4% of the published ones, contrast-to-noise ratio (CNR) within 0.3 dB, with one exception: the phantom at 75 angles passes by only 0.01 dB (12.99 dB against 12.00 dB, limit 1 dB) |
+| Geometry of simulated points (gate) | **Pass**: 0.15 wavelengths, limit 0.5 |
+| Geometry of the phantom's wires (gate) | **Fail**: 1.5 to 1.7 wavelengths (up to 0.49 mm) from the PICMUS list, limit 1.0 |
+| Spacing of the phantom's wires (only reported) | Up to 0.83 mm from the 10 mm of the data sheet. The PICMUS list itself misses it by up to 0.69 mm. Our spacing agrees with the list within 0.15 mm |
+| Per-channel SNR of the phantom | **Not reliable** at either cyst |
+
+| gCNR, 1 / 11 / 75 angles | Ours, like the published images | Ours, with receive filter | Zhang et al. 2023 |
+|---|---|---|---|
+| Phantom | 0.85 / 0.93 / 0.96 | 0.84 / 0.93 / 0.95 | 0.87 / 0.94 / 0.95 |
+| Simulated | 0.88 / 0.96 / 0.99 | 0.87 / 0.96 / 0.99 | 0.91 / 0.97 / 1.00 |
+
+**More about the wires: found after the run, not part of the gate.** Most of the error is one common offset.
+On average, our wires lie 0.21 mm to the side (towards negative x) and 0.28 mm shallower than listed:
+
+| Largest wire error, in wavelengths | 1 angle | 11 angles | 75 angles |
+|---|---|---|---|
+| From the list (the gate, limit 1.0) | 1.67 | 1.51 | 1.51 |
+| After removing the mean offset | 0.90 | 0.72 | 0.72 |
+
+Four observations point away from our beamformer:
+
+- The simulated points do not show this shift: their mean offset is 0.02 mm or less.
+- The depth of the 15 mm cyst does not show it either: the cyst fits best within 0.1 mm of the listed depth.
+- Echo arrival times read from the raw channels at 0 degrees, without any beamforming, give the same wire
+  depths as our images within 0.05 mm.
+- Each wire appears at the same place at every steering angle, within 0.1 mm.
+
+The 42.5 mm cyst fits best about 0.3 mm deeper than listed (0.2 to 0.35 mm, depending on the fit), so its
+shift has the opposite direction. **The cause is unknown, and the gate stays failed.**
+
+**Why the noise is not reliable.** The two methods differ by 8 dB at 15 mm and by 14 dB at 42.5 mm:
+
+| Depth of the cyst | Neighbouring elements | Quiet band |
+|---|---|---|
+| 15.05 mm | 14.4 dB | 22.0 dB |
+| 42.55 mm | 17.4 dB | 31.3 dB |
+
+- **Quiet band: not valid here.** The data were band-pass filtered before they were published. Below the
+  pulse there is about 100 dB less than in it, so this band holds no noise. The noise level as in PR 1
+  (0.445) uses the same band and is not valid either.
+- **Neighbouring elements: a lower bound.** At small depths neighbours differ for reasons other than noise.
+  The noise this method reports is 21 dB stronger at 15 mm than in the echo-free part, which is not plausible.
+- **Later estimate, not part of the rule:** the SNR at 42.5 mm is probably at least about 24 dB. At the edge
+  of the filter (7.1 to 7.6 MHz) the signal there is nearly random and 6 to 8 dB weaker than in the
+  echo-free part, so the scanner probably amplified late echoes. **Assumption:** the noise at the filter
+  edge changes with depth like the noise inside the band.
+
+| Frequencies used for the estimate | Independent check | Our repeat |
+|---|---|---|
+| 7.1 to 7.6 MHz | 24 dB | 25 dB |
+| 3.0 to 3.2 MHz, where echoes remain, so this is the weaker limit | 20 dB | 22 dB |
+
+With the noise of the echo-free part at every depth, the PR 1 level would be 0.03 (5 to 50 mm), probably an
+upper limit.
+
+What follows: if U2a is done, it uses the one free noise level that its plan allows for this case.
+
+**Noise check.** On simulated phantoms the neighbour method is right within 1 dB up to 25 dB at 15 mm and up
+to 35 dB at 42.5 mm. The PR 1 noise levels 0.05 and 1.0 are 35.6 and 9.6 dB per channel. The simulated
+phantoms did not include what makes neighbours differ in the real data.
+
 ## Not validated
 
-No comparison with measured data or with an established simulator such as Field II or k-Wave. No
-hardware target. The network is evaluated only on the synthetic generator.
+- **Measured data:** only DAS, on one phantom. Its absolute geometry and its noise level are not confirmed.
+- **Other simulators:** no comparison with an established one such as Field II or k-Wave.
+- **Hardware:** no target.
+- **Network:** evaluated only on the synthetic generator.

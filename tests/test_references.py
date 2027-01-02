@@ -100,6 +100,93 @@ def test_das_agrees_with_delay_and_sum_of_the_exact_pulse(angle_deg, f_number, w
     np.testing.assert_allclose(got / level, expected, atol=0.025 * np.abs(expected).max())
 
 
+def test_das_without_options_still_gives_the_first_results():
+    # The delay-and-sum before the options for PICMUS, written out. Every bit must stay the same.
+    rng = np.random.default_rng(0)
+    el, rf = probe.linear_array(16, 0.3e-3), rng.standard_normal((16, 700))
+    points = beamform.pixel_grid(np.linspace(-3e-3, 3e-3, 21), np.linspace(1e-3, 12e-3, 30))
+    p, angle = points.reshape(-1, 3), np.radians(7)
+    iq, t = signal.hilbert(rf, axis=-1), np.arange(700)
+    total, weight = np.zeros(len(p), dtype=complex), np.zeros(len(p))
+    for m, element in enumerate(el):
+        u = np.hypot(p[:, 0] - element[0], p[:, 1]) / (p[:, 2] / (2.0 * 1.5))
+        w = np.where(u < 1.0, np.cos(0.5 * np.pi * u) ** 2, 0.0)
+        sample = (probe.plane_wave_delay(p, angle) + np.linalg.norm(p - element, axis=1) / C) * FS
+        total += w * (np.interp(sample, t, iq[m].real, left=0, right=0)
+                      + 1j * np.interp(sample, t, iq[m].imag, left=0, right=0))
+        weight += w
+    expected = (total / np.maximum(weight, 1e-12)).reshape(points.shape[:-1])
+    np.testing.assert_array_equal(beamform.das(rf, el, points, FS, angle, 1.5), expected)
+
+
+def test_upsampling_gives_the_exactly_delayed_pulse():
+    # A pulse sampled only 4 times per period. Between the samples its value is known exactly.
+    fs, f0, late = 20.832e6, 5.208e6, 3.3e-6  # Hz, Hz, s
+    sigma_f = 0.33 * f0 / 2.35482
+
+    def exact(t):
+        return np.exp(-0.5 * (2 * np.pi * sigma_f * (t - late)) ** 2
+                      + 2j * np.pi * f0 * (t - late))
+
+    rf = exact(np.arange(150) / fs).real
+    fine = beamform.analytic_signal(rf, fs, upsample=8)
+    np.testing.assert_allclose(fine, exact(np.arange(1200) / (8 * fs)), atol=1e-4)
+    # Eight times finer samples leave almost nothing of the loss of linear interpolation. A point
+    # half a sample away from the next one loses 3 dB without upsampling.
+    el, depth = np.zeros((1, 3)), 60.5 / fs * C / 2
+    rf = exact(np.arange(150) / fs + late - 60.5 / fs).real[None]
+    level = [abs(beamform.das(rf, el, np.array([[0, 0, depth]]), fs, window="rect", upsample=n)[0])
+             for n in (1, 8)]
+    assert 20 * np.log10(level[0]) == pytest.approx(-3.0, abs=0.1)
+    assert 20 * np.log10(level[1]) == pytest.approx(0.0, abs=0.01)
+
+
+def test_receive_windows_agree_with_scipy():
+    u = np.abs(np.linspace(-1, 1, 2001))  # place in the aperture, from edge to edge
+    np.testing.assert_allclose(beamform.receive_weight(u, "tukey25"),
+                               signal.windows.tukey(2001, 0.25), atol=1e-12)
+    np.testing.assert_allclose(beamform.receive_weight(u, "hann"),
+                               signal.windows.hann(2001), atol=1e-12)
+    # Nothing outside the aperture counts
+    for window in ("rect", "hann", "tukey25"):
+        assert not beamform.receive_weight(np.array([1.0, 1.7]), window).any()
+
+
+@pytest.mark.parametrize(
+    "f, gain", [(2.5e6, 0.0), (3.0e6, 0.0), (3.3e6, 0.5), (4.0e6, 1.0), (6.0e6, 1.0),
+                (6.9e6, 0.5), (7.5e6, 0.0)])
+def test_receive_filter_follows_its_design(f, gain):
+    # Pass band from 3.6 to 6.6 MHz. Its slopes are a fifth of the band wide: 0.6 MHz.
+    t = np.arange(4000) / FS
+    got = beamform.analytic_signal(np.cos(2 * np.pi * f * t), FS, band=(3.6e6, 6.6e6))
+    # Away from the ends of the record, the tone keeps its phase and changes only its amplitude
+    middle = slice(1000, 3000)
+    np.testing.assert_allclose(got[middle], gain * np.exp(2j * np.pi * f * t)[middle], atol=0.01)
+
+
+def test_point_width_follows_the_fourier_transform_of_the_window():
+    # At one angle the lateral profile of a point is the Fourier transform of the receive window
+    f_number, depth, wavelength = 1.75, 0.02, C / F0
+    x = np.linspace(-0.8e-3, 0.8e-3, 161)
+    u = np.linspace(-1, 1, 2001)
+    # Element at u: it lies u x depth / (2 f-number) to the side and sees x under this phase
+    side = u * depth / (2 * f_number)
+    phase = 2 * np.pi * x[:, None] * side / np.hypot(side, depth) / wavelength
+    profile = np.abs(np.sum(signal.windows.tukey(2001, 0.25) * np.exp(1j * phase), axis=1))
+    expected = np.ptp(x[profile >= 0.5012 * profile.max()])
+    el = probe.linear_array(64, 0.2e-3)
+    rf = simulate.channel_data(el, [0, 0, depth], 1.0, FS, simulate.n_samples_for(0.025, FS), F0,
+                               fractional_bandwidth=0.2)
+    points = beamform.pixel_grid(x, np.array([depth]))
+    options = {"f_number": f_number, "window": "tukey25", "upsample": 8}
+    image = np.abs(beamform.das(rf, el, points, FS, **options))[0]
+    assert np.ptp(x[image >= 0.5012 * image.max()]) == pytest.approx(expected, rel=0.04)
+    # Without division by the weights, the level grows by the sum of the weights
+    weights = beamform.receive_weight(np.abs(el[:, 0]) / (depth / (2 * f_number)), "tukey25")
+    plain = np.abs(beamform.das(rf, el, points, FS, normalise=False, **options))[0]
+    assert plain[80] / image[80] == pytest.approx(weights.sum())
+
+
 def test_echo_with_loss_agrees_with_the_closed_form():
     # Loss proportional to frequency moves a Gaussian spectrum to a lower centre frequency
     depth, n = 0.05, 4096

@@ -14,27 +14,49 @@ Rules for every data command:
 
 - **New output folder.** A command stops at once if its output folder already exists. Choose a new name,
   or delete the old folder first.
-- **Results come at the end.** Files are written when the run finishes. An interrupted run must be
-  started again.
+- **Results come at the end.** Files are written when the run finishes.
+- **A stopped run can continue.** The U1 commands keep every finished task and continue with `--resume`,
+  see [Long runs](#long-runs). `gcnr_bias` takes only 1 to 2 minutes: start it again.
 - **Quick runs** (`--quick`) only show that a command works. Do not use their numbers.
 - **Analysis tools** (names ending in `_analysis`) measure nothing. They add `analysis.md` and
   `analysis.json` to the run folder (or to `--output`) and change nothing else. They refuse a run whose
   data file was changed.
 - **`data/` is never committed.** Git ignores it.
 
+| Option | Commands | Meaning |
+|---|---|---|
+| `--output FOLDER` | All | New folder for the results |
+| `--quick` | All that measure | Small and fast, only to see that the command works |
+| `--workers N` | All that measure | Parallel processes. Default: CPU cores minus one. Fewer need less memory |
+| `--resume` | `noise_check`, `picmus_validation` | Continue a stopped run of the same command |
+| `--seed N` | `gcnr_bias`, `noise_check` | Other random numbers |
+| `--data FOLDER` | `picmus_validation` | Folder with the PICMUS files. Default: `data/picmus` |
+| `--noise-check FOLDER` | `picmus_analysis` | The finished noise check. Without it, no SNR counts as reliable |
+
 ## Stage map
 
 ```mermaid
 flowchart LR
-    G["Measure, seed 0<br/>gcnr-bias-v1"] --> A["Analyze<br/>analysis.md"]
-    S["Measure, seed 1 (optional)<br/>gcnr-bias-seed1"] -->|compare| A
+    subgraph P1["PR 1: gCNR"]
+        G["Measure, seed 0<br/>gcnr-bias-v1"] --> A["Analyze<br/>analysis.md"]
+        S["Measure, seed 1 (optional)<br/>gcnr-bias-seed1"] -->|compare| A
+    end
+    subgraph U1["U1: measured data"]
+        F["Download<br/>data/picmus"] --> V["Form images, measure noise<br/>picmus-v1"]
+        V --> VA["Analyze: gates and<br/>noise level"]
+        N["Noise check<br/>noise-check-v1"] --> NA["Analyze<br/>analysis.md"]
+        N -->|"which SNR can<br/>be trusted?"| VA
+    end
 ```
 
-All folders are under `data/ml_beamforming/`.
+All result folders are under `data/ml_beamforming/`.
 
 | Stage | Command | Question | Time | Result |
 |---|---|---|---|---|
 | PR 1 | `gcnr_bias` | How much do gCNR and the KS distance overstate the contrast of small regions? | 1–2 min | Up to +0.18 and +0.14 without contrast, at most +0.02 from 6 dB on (2026-12-30) |
+| U1 | `fetch_picmus` | – (download, 323 MB) | 2 min | Complete, checksums right (2027-01-01) |
+| U1 | `noise_check` | How well can the noise on a single channel be measured? | About 5 min | Within 1 dB up to 25 dB SNR at 15 mm and 35 dB at 42.5 mm (2027-01-01) |
+| U1 | `picmus_validation` | Does our DAS reach the published values, and how noisy is the phantom data? | 10–20 min | Image quality passes, wire positions fail, noise not reliable: [report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01) (2027-01-01) |
 
 Times are for an 8-core machine. Later stages add their commands here.
 
@@ -47,24 +69,54 @@ python -m venv .venv
 # Only if activation is blocked: allow scripts for this PowerShell window.
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 .\.venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev,notebooks]"
+python -m pip install -e ".[dev,notebooks,data]"
 ```
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[dev,notebooks]"
+python -m pip install -e ".[dev,notebooks,data]"
 ```
 
 - Activate the environment in every new terminal.
 - Windows and WSL need separate environments.
+- The extra `data` holds `h5py` and `hdf5plugin`, which read the PICMUS files. For an environment that
+  exists already: `python -m pip install h5py hdf5plugin`.
 - Notebook 06 and the network tests also need TensorFlow: add `deep` to the list of extras.
 - To run without installing the package, set its path first: `$env:PYTHONPATH = "src"` in PowerShell,
   `export PYTHONPATH=src` in WSL.
 
+### Long runs
+
+A run of more than 10 minutes can be stopped by a crash, a restart or a sleeping computer. So every
+finished task (one phantom or one data file) is kept in the folder `<output>.checkpoint/`.
+
+| Rule | Why |
+|---|---|
+| After a stop, repeat the same command with `--resume` | It measures only the missing tasks. Use the same code, options and environment: anything else is refused. Only `--workers` may differ |
+| To start again instead, delete the `.checkpoint` folder | A new run refuses to start while it exists, so finished work is not lost by mistake |
+| Keep the computer awake: plugged in, lid open, the script below running | Sleep freezes the run, and the worker processes may not recover |
+| In WSL, start long runs with `nohup` and `python3 -u` | The run survives a closed terminal, and every progress line is written at once |
+| Do not use PowerShell `Start-Process -NoNewWindow` | The run would share the console, so a Ctrl+C there stops it too |
+
+This keeps Windows (and WSL) awake while its own PowerShell window stays open. It changes no settings:
+
+```powershell
+$sig = '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
+$k = Add-Type -MemberDefinition $sig -Name Awake -Namespace Win -PassThru
+# 0x80000003 = keep the system and the display awake until this window closes
+$k::SetThreadExecutionState([uint32]"0x80000003") | Out-Null
+while ($true) { Start-Sleep 60; $k::SetThreadExecutionState([uint32]"0x80000003") | Out-Null }
+```
+
+**Is it still progressing?** `noise_check` prints a line about every minute, `picmus_validation` about
+every 4 minutes. If no line comes for 15 minutes, look at the Python processes (Task Manager in Windows,
+`top -u "$USER"` in WSL). If they do not use the CPU, stop the run with Ctrl+C and continue it with
+`--resume`.
+
 ## 2. Tests
 
-The full suite (unit tests and all notebooks) takes about 4 minutes:
+The full suite (unit tests and all notebooks) takes about 6 minutes:
 
 ```powershell
 python -m pytest -q
@@ -73,7 +125,7 @@ python -m pytest -q
 GitHub runs the same suite for every push and pull request, on Python 3.10 and 3.12.
 
 The mutation check plants one bug at a time in `src/us_sim` and confirms that the unit tests notice it.
-It takes 5 to 10 minutes and restores every file. Do not edit or commit while it runs.
+It takes 10 to 15 minutes and restores every file. Do not edit or commit while it runs.
 
 ```powershell
 python scripts\mutation_check.py
@@ -163,3 +215,175 @@ The analysis has five sections:
 | `manifest.json` | Run version, git commit, seed, number of pairs, every case, software versions, checksum of `scores.csv` |
 | `analysis.md` | The tables. Read this first |
 | `analysis.json` | Every number in the tables, not rounded |
+
+## 4. PICMUS download
+
+| Item | Value |
+|---|---|
+| Why | U1 compares our DAS with published values, on data that this project did not generate |
+| Loads | Four files with unprocessed channel data (323 MB): cysts and wires of a phantom, cysts and points of a simulation |
+| Source | The copy [`zeahub/picmus`](https://huggingface.co/datasets/zeahub/picmus) on Hugging Face, always the same version |
+| Terms | Free to use. Cite Liebgott et al., "Plane-Wave Imaging Challenge in Medical Ultrasound", IEEE IUS 2016 |
+| Into | `data/picmus/`, never committed |
+
+```powershell
+python -m us_sim.fetch_picmus
+```
+
+```bash
+python3 -m us_sim.fetch_picmus
+```
+
+- **After an interruption,** run the same command again. It continues where it stopped. An unfinished file
+  is called `<file>.part`.
+- **Checksums:** a file gets its real name only if its SHA-256 checksum is right. The last line must be
+  "All 4 files are complete".
+- **Running it again** only verifies the files.
+
+## 5. Noise check
+
+| Item | Value |
+|---|---|
+| Why | Nobody knows the true noise of the phantom data. So the measurement is first tried where it is known |
+| Measures | 4 simulated phantoms like the one of PICMUS, with 0 to 35 dB per-channel SNR, at the depth of both cysts |
+| Three cases | Constant noise; coloured noise with time-gain compensation; a sound speed 2% too high and echoes 0.3 µs late |
+| Also | Which per-channel SNR the two noise levels of the PR 1 table have |
+| How it works | [Noise on single channels](ML_BEAMFORMING_ALGORITHM_AND_MODEL.md#36-noise-on-single-channels) |
+
+It does not need the PICMUS files.
+
+**Step 1: check the code.**
+
+```powershell
+python -m pytest tests/test_channel_noise.py tests/test_runs.py -q
+python -m us_sim.noise_check --help
+python -m us_sim.noise_check_analysis --help
+```
+
+```bash
+python3 -m pytest tests/test_channel_noise.py tests/test_runs.py -q
+python3 -m us_sim.noise_check --help
+python3 -m us_sim.noise_check_analysis --help
+```
+
+**Step 2: quick run (half a minute).** One sparse phantom and two noise levels, written to
+`noise-check-quick`.
+
+```powershell
+python -m us_sim.noise_check --quick
+```
+
+```bash
+python3 -m us_sim.noise_check --quick
+```
+
+**Step 3: main run (about 5 minutes).** Written to `noise-check-v1`. After a stop, add `--resume`.
+
+```powershell
+python -m us_sim.noise_check
+```
+
+```bash
+nohup python3 -u -m us_sim.noise_check > ~/noise-check.log 2>&1 &
+tail -f ~/noise-check.log        # Ctrl+C ends only this display
+```
+
+**Step 4: analysis (seconds).**
+
+```powershell
+python -m us_sim.noise_check_analysis data\ml_beamforming\noise-check-v1
+```
+
+```bash
+python3 -m us_sim.noise_check_analysis data/ml_beamforming/noise-check-v1
+```
+
+**Step 5 (optional): other phantoms.** `--seed 100 --output` with a new folder repeats the check with four
+independent phantoms.
+
+| Section of the analysis | Question |
+|---|---|
+| 1. Neighbouring elements | How far is the main method from the known SNR? |
+| 2. Quiet band | How far is the second method? |
+| 3. Trusted range | Up to which SNR is the mean error at most 1 dB in every case? |
+| 4. PR 1 | Which per-channel SNR belongs to the noise levels 0.05 and 1.0? |
+
+| File | Content |
+|---|---|
+| `results.json` | One entry per phantom, case, depth and level: known SNR, both measured SNRs and the powers behind them. Then the levels of the PR 1 phantoms |
+| `manifest.json` | Run version, git commit, seed, levels, software versions, checksum of `results.json` |
+| `analysis.md`, `analysis.json` | The tables (read these first), and every number in them |
+
+## 6. PICMUS validation
+
+| Item | Value |
+|---|---|
+| Why | The first comparison of our DAS with measured data. U2a also needs the noise level of the phantom |
+| Images | Four files, each with 1, 11 and 75 angles. Two kinds: made like the published ones, and with our receive filter |
+| Noise | Per-channel SNR of the phantom data at 8 depths, both cysts included, and the noise level as in PR 1 |
+| Gates | Fixed before the run, see [U1 in the proposal](ML_BEAMFORMING_PROPOSAL.md#u1-does-our-das-work-on-data-we-did-not-generate) |
+| Needs | The download (section 4). The analysis also needs the noise check (section 5) |
+
+**Step 1: check the code.**
+
+```powershell
+python -m pytest tests/test_picmus.py tests/test_references.py -q
+python -m us_sim.picmus_validation --help
+python -m us_sim.picmus_analysis --help
+```
+
+```bash
+python3 -m pytest tests/test_picmus.py tests/test_references.py -q
+python3 -m us_sim.picmus_validation --help
+python3 -m us_sim.picmus_analysis --help
+```
+
+**Step 2: quick run (one minute).** 1 and 11 angles with every 4th pixel, written to `picmus-quick`. The
+pixels are too coarse for the gates, so the quick run fails them.
+
+```powershell
+python -m us_sim.picmus_validation --quick
+```
+
+```bash
+python3 -m us_sim.picmus_validation --quick
+```
+
+**Step 3: main run (10 to 20 minutes).** Written to `picmus-v1`. After a stop, add `--resume`.
+
+```powershell
+python -m us_sim.picmus_validation
+```
+
+```bash
+nohup python3 -u -m us_sim.picmus_validation > ~/picmus.log 2>&1 &
+tail -f ~/picmus.log             # Ctrl+C ends only this display
+```
+
+**Step 4: analysis (seconds).**
+
+```powershell
+python -m us_sim.picmus_analysis data\ml_beamforming\picmus-v1 `
+  --noise-check data\ml_beamforming\noise-check-v1
+```
+
+```bash
+python3 -m us_sim.picmus_analysis data/ml_beamforming/picmus-v1 \
+  --noise-check data/ml_beamforming/noise-check-v1
+```
+
+| Section of the analysis | Question |
+|---|---|
+| 1. Image quality (gate) | Are widths and contrast close enough to the published values? |
+| 2. Geometry (gate) | Are points and wires at the right places? |
+| 3. gCNR and KS distance | How well do the cysts separate, with and without our receive filter? |
+| 4. Channel noise | What is the per-channel SNR at both cysts, how uncertain is it, and is it reliable? |
+
+The headings of sections 1 and 2 say "pass" or "FAIL".
+
+| File | Content |
+|---|---|
+| `arrays.npz` | 24 envelope images of 387 x 609 pixels, called `<file>.<published or filtered>.<angles>` |
+| `results.json` | The noise measurements: powers, their standard errors, and the SNR by both methods |
+| `manifest.json` | Run version, git commit, options, software versions, checksums of the PICMUS files and of the results |
+| `analysis.md`, `analysis.json` | The tables (read these first), and every number in them |
