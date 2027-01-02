@@ -2,8 +2,9 @@
 
 **Status, 2027-01-01.** The simulator, the beamformer and the image scores are implemented and checked. The
 comparison with measured data (PICMUS, stage U1) was run, see its
-[report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01). The comparison with better
-receive weights and the learned method are planned, not built. This is not a medical device.
+[report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01). Fixed-point DAS
+(U4) is next. The comparison with better receive weights (U2a, U2b) and the learned method (U3) are
+postponed, not cancelled. This is not a medical device.
 
 ## 1. The problem
 
@@ -282,6 +283,7 @@ flowchart LR
 ## 4. What is planned
 
 The [proposal](ML_BEAMFORMING_PROPOSAL.md) has the details and gates. Nothing in this section is built.
+**U4 is next. U2a, U2b and U3 are postponed, not cancelled** (2027-01-01).
 
 **The ceiling (U2a).** In a simulation the statistics of the channel data are known. That gives the best
 possible fixed receive weights without any training. If tuned DAS is already close to them, no fixed set of
@@ -298,9 +300,9 @@ flowchart LR
 
 | Method | Stage | Idea |
 |---|---|---|
-| Coherence factor, minimum variance, window selection | U2b, only if U2a passes | Classical weights that adapt to every pixel |
-| Mix of eight classical windows, chosen by a network with 344 parameters | U3, not approved | Learned weights that cannot make a pixel brighter than the brightest window does |
-| Fixed-point DAS | U4 | How few bits delays, samples and weights need |
+| Coherence factor, minimum variance, window selection | U2b, postponed; only if U2a passes | Classical weights that adapt to every pixel |
+| Mix of eight classical windows, chosen by a network with 344 parameters | U3, postponed and not approved | Learned weights that cannot make a pixel brighter than the brightest window does |
+| Fixed-point DAS | U4, next | How few bits delays, samples and weights need |
 
 ## 5. Roadmap and status
 
@@ -313,18 +315,20 @@ flowchart LR
     U1 --> U4["U4<br/>fixed point"]
     classDef done fill:#d4edda,stroke:#2e7d32,color:#000
     classDef now fill:#fff3cd,stroke:#b8860b,color:#000
-    class P1 done
-    class U1 now
+    classDef later fill:#eeeeee,stroke:#888888,color:#555,stroke-dasharray:4
+    class P1,U1 done
+    class U4 now
+    class U2a,U2b,U3 later
 ```
 
 | Stage | Question | Gate | Status |
 |---|---|---|---|
 | PR 1 | Is gCNR correct? | Within 0.02 of the exact value, unchanged by the display | Done (2026-12-30) |
-| U1 | Does our DAS work on data we did not generate? | Published PICMUS values | Run (2027-01-01): widths and contrast pass, wire positions fail, noise not reliable. [Report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01) |
-| U2a | Is there room for better fixed receive weights? | KS distance of the ceiling at least 0.05 above the best DAS, gCNR beside it | Waits for the U1 report |
-| U2b | Do classical adaptive methods already use the room? | The same rule with these methods included | – |
-| U4 | How many bits does DAS need? | gCNR within 0.01 | – |
-| U3 | Can a small network do better? | At least 0.03 gCNR above the best classical method | Not approved |
+| U1 | Does our DAS work on data we did not generate? | Published PICMUS values | Done and accepted (2027-01-01): widths and contrast pass, wire positions fail, noise not reliable. [Report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01) |
+| U2a | Is there room for better fixed receive weights? | KS distance of the ceiling at least 0.05 above the best DAS, gCNR beside it | Postponed, not cancelled |
+| U2b | Do classical adaptive methods already use the room? | The same rule with these methods included | Postponed, not cancelled |
+| U4 | How many bits does DAS need? | gCNR within 0.01, widths within 2%, contrast within 0.5 dB of floating-point DAS | Next; its plan comes first |
+| U3 | Can a small network do better? | At least 0.03 gCNR above the best classical method | Postponed, not cancelled; not approved |
 
 **History**
 
@@ -335,6 +339,7 @@ flowchart LR
 | 2026-12-31 | Decisions | The KS distance decides the U2a gate; the noise level is defined as per-channel SNR |
 | 2026-12-31 | U1, code | Options for `das`, PICMUS download and validation, measurement of the channel noise and its check, runs that can resume |
 | 2027-01-01 | U1, runs | Report in VALIDATION.md |
+| 2027-01-01 | Decisions | U1 accepted with the wire gate failed; wires are compared with the PICMUS list; U4 is next; U2a, U2b and U3 are postponed |
 
 This document is updated after each stage.
 
