@@ -1,8 +1,9 @@
 # Plane-wave beamforming: algorithms and models
 
-**Status, 2026-12-31.** The simulator, the beamformer and the image scores are implemented and checked. The
-comparison with measured data (PICMUS, stage U1) is implemented and tested, but not run yet. The comparison
-with better receive weights and the learned method are planned, not built. This is not a medical device.
+**Status, 2027-01-01.** The simulator, the beamformer and the image scores are implemented and checked. The
+comparison with measured data (PICMUS, stage U1) was run, see its
+[report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01). The comparison with better
+receive weights and the learned method are planned, not built. This is not a medical device.
 
 ## 1. The problem
 
@@ -242,6 +243,8 @@ noise at the cyst = noise in the deep part x (quiet band at the cyst / quiet ban
 ```
 
 - **Weakness:** it needs a record that is long enough, and noise with the same spectrum at every depth.
+- **On PICMUS it does not work:** the phantom data were filtered before they were published, so the quiet band
+  holds no noise.
 
 **Can it be trusted?** [`noise_check.py`](../../src/us_sim/noise_check.py) runs both methods on simulated
 phantoms with a known SNR, and [`noise_check_analysis.py`](../../src/us_sim/noise_check_analysis.py) finds
@@ -317,7 +320,7 @@ flowchart LR
 | Stage | Question | Gate | Status |
 |---|---|---|---|
 | PR 1 | Is gCNR correct? | Within 0.02 of the exact value, unchanged by the display | Done (2026-12-30) |
-| U1 | Does our DAS work on data we did not generate? | Published PICMUS values | Code ready, not run yet (2026-12-31) |
+| U1 | Does our DAS work on data we did not generate? | Published PICMUS values | Run (2027-01-01): widths and contrast pass, wire positions fail, noise not reliable. [Report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01) |
 | U2a | Is there room for better fixed receive weights? | KS distance of the ceiling at least 0.05 above the best DAS, gCNR beside it | Waits for the U1 report |
 | U2b | Do classical adaptive methods already use the room? | The same rule with these methods included | – |
 | U4 | How many bits does DAS need? | gCNR within 0.01 | – |
@@ -331,6 +334,7 @@ flowchart LR
 | 2026-12-30 | PR 1 of the proposal (GitHub #2) | Rank-based gCNR, KS distance, bias measurement, audit with two fixes, comments in all modules |
 | 2026-12-31 | Decisions | The KS distance decides the U2a gate; the noise level is defined as per-channel SNR |
 | 2026-12-31 | U1, code | Options for `das`, PICMUS download and validation, measurement of the channel noise and its check, runs that can resume |
+| 2027-01-01 | U1, runs | Report in VALIDATION.md |
 
 This document is updated after each stage.
 
@@ -344,6 +348,7 @@ This document is updated after each stage.
 | The same with noise equal to the echo rms | gCNR 0.40 / 0.56 / 0.63 / 0.80 |
 | Bias with 16 / 30 / 60 speckle cells and no contrast | gCNR +0.18 / +0.14 / +0.10, KS distance +0.14 / +0.11 / +0.08 |
 | Bias with 6 dB contrast or more | At most 0.02 |
+| PICMUS phantom, 1 / 11 / 75 angles | gCNR 0.85 / 0.93 / 0.96, published 0.87 / 0.94 / 0.95 |
 
 **What this means**
 

@@ -21,7 +21,8 @@
   is the same bit for bit. `das` with an f-number is about twice as fast.
 - Added the comparison with measured data (PICMUS): `us_sim.fetch_picmus` downloads it,
   `us_sim.picmus_validation` forms the images, and `us_sim.picmus_analysis` compares them with published
-  values. The comparison has not been run yet.
+  values. Widths and contrast pass. The wire positions of the phantom fail, and its noise could not be
+  measured reliably. `docs/VALIDATION.md` has the report.
 - Added `us_sim.channel_noise`, which measures the noise on single channels in two ways, and
   `us_sim.noise_check`, which tests it on simulated phantoms with known noise.
 - The two new measurements keep every finished task on disk and continue with `--resume` after a stop.

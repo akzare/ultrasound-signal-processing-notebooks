@@ -1,7 +1,8 @@
 # Proposal: machine learning for few-angle ultrasound beamforming
 
-- **Status:** approved with changes on 2026-12-30. PR 1 is done. U1 was approved on 2026-12-31: its code is
-  ready, its data runs are not done yet. U2a waits for the U1 report, and U3 is not approved.
+- **Status:** approved with changes on 2026-12-30. PR 1 is done. U1 was approved on 2026-12-31 and
+  run on 2027-01-01, see its [report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01).
+  U2a waits for the owner, and U3 is not approved.
   This document answers a brief by the owner, called "the brief" below.
 - **See also:** [how the algorithms work](ML_BEAMFORMING_ALGORITHM_AND_MODEL.md) and
   [every run command](ML_BEAMFORMING_COMMANDS.md).
@@ -219,6 +220,11 @@ includes time-gain compensation, coloured noise, a sound speed that is 2% wrong 
 > lies in the range where the main method had a mean error of at most 1 dB in every case of the noise check.
 > Otherwise the report says "not reliable" and why, and U2a uses its one free noise level.
 
+**Result (2027-01-01).** Image quality and the simulated points pass. The phantom's wires fail, both against
+the PICMUS list and against the data-sheet spacing. Raw arrival times agree with our wire depths, so the
+list does not fit this recording. The noise is not reliable, so U2a would use its one free noise level.
+Details are in the [report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01).
+
 ### U2a: is there room for better fixed receive weights?
 
 - **Compared:** DAS with a tuned window and f-number, smoothed DAS, and the ceiling, at 1, 3, 5 and 15
@@ -363,4 +369,4 @@ one, without an interval.
 | 7 | Who is the copyright holder in [LICENSE.md](../../LICENSE.md), and is the origin of the original material in [PROVENANCE.md](../PROVENANCE.md) confirmed? | **Open.** LICENSE.md stays unchanged until then |
 | 8 | Let the KS distance decide the U2a gate, with gCNR beside it? | Yes (2026-12-31). The limits stay at 0.05, with the lower 95% limit above 0.03. The KS distance has no bins and a smaller bias in small regions |
 | 9 | How is the noise level defined? | As per-channel SNR (2026-12-31), see [section 5](#noise-level-one-definition-for-simulation-and-phantom) |
-| 10 | Compare the phantom's wires with the positions in the PICMUS toolbox (within one wavelength), and only report their spacing? | **Open.** Proposed on 2026-12-31, before any run: the data-sheet spacing does not fit the PICMUS list, see [U1](#u1-does-our-das-work-on-data-we-did-not-generate). For the phantom, this shows agreement with PICMUS only. The simulated points check the true geometry |
+| 10 | Compare the phantom's wires with the positions in the PICMUS toolbox (within one wavelength), and only report their spacing? | **Open.** Proposed on 2026-12-31, before any run: the data-sheet spacing does not fit the PICMUS list, see [U1](#u1-does-our-das-work-on-data-we-did-not-generate). For the phantom, this shows agreement with PICMUS only. The simulated points check the true geometry. **Result (2027-01-01):** the wires fail this check too |

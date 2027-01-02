@@ -1,6 +1,7 @@
 # Model and limits
 
-Educational code. Not a medical device and not validated on any measured data.
+Educational code. Not a medical device and compared with measured data only for
+delay-and-sum, on one phantom (see [VALIDATION.md](VALIDATION.md)).
 
 ## Channel-data simulator
 
@@ -35,7 +36,7 @@ worse: at 4 per period the loss reaches 3 dB. The option `upsample=8` removes it
 - **Comparing neighbouring elements** needs many closely spaced steering angles, and it counts everything
   that does not match as noise. Above a certain SNR its value is only a lower bound.
 - **The quiet band** needs a record that is long enough to have a part without echoes, and noise with the
-  same spectrum at every depth.
+  same spectrum at every depth. It fails on data that were filtered before, like the PICMUS phantom data.
 - Only random noise counts as noise. Reverberation and other unwanted echoes count mostly as signal.
 
 ## Doppler

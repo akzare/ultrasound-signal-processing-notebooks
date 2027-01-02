@@ -1,11 +1,12 @@
 # Ultrasound Signal Processing Notebooks
 
 From a transmitted pulse to B-mode, Doppler, M-mode, volume imaging and an int8 detection network,
-with a small tested library underneath. All data is simulated.
+with a small tested library underneath. The notebooks use only simulated data.
 
 ![B-mode and colour-flow images produced by the library](docs/figures/overview.png)
 
-> Educational material. Not a medical device and not validated on measured data.
+> Educational material. Not a medical device and compared with measured data only for delay-and-sum, on one
+> phantom ([result](docs/VALIDATION.md)).
 
 ## Notebooks
 

@@ -54,9 +54,9 @@ All result folders are under `data/ml_beamforming/`.
 | Stage | Command | Question | Time | Result |
 |---|---|---|---|---|
 | PR 1 | `gcnr_bias` | How much do gCNR and the KS distance overstate the contrast of small regions? | 1–2 min | Up to +0.18 and +0.14 without contrast, at most +0.02 from 6 dB on (2026-12-30) |
-| U1 | `fetch_picmus` | – (download, 323 MB) | Depends on the connection | Not run yet |
-| U1 | `noise_check` | How well can the noise on a single channel be measured? | About 5 min | Not run yet |
-| U1 | `picmus_validation` | Does our DAS reach the published values, and how noisy is the phantom data? | 10–20 min | Not run yet |
+| U1 | `fetch_picmus` | – (download, 323 MB) | 2 min | Complete, checksums right (2027-01-01) |
+| U1 | `noise_check` | How well can the noise on a single channel be measured? | About 5 min | Within 1 dB up to 25 dB SNR at 15 mm and 35 dB at 42.5 mm (2027-01-01) |
+| U1 | `picmus_validation` | Does our DAS reach the published values, and how noisy is the phantom data? | 10–20 min | Image quality passes, wire positions fail, noise not reliable: [report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01) (2027-01-01) |
 
 Times are for an 8-core machine. Later stages add their commands here.
 
