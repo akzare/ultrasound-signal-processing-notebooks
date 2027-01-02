@@ -153,3 +153,4 @@ Notebook 6 also needs TensorFlow: `python -m pip install -e ".[notebooks,deep]"`
 - The code and the documents are under the [MIT License](LICENSE). The PICMUS data is not included; please
   cite its paper if you use it.
 - To cite this work, use [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository" button reads it).
+The code and the documents are under the [MIT License](LICENSE).
