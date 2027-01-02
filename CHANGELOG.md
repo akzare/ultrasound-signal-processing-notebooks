@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added delay-and-sum in whole numbers only (`us_sim.fixed_point`), which an FPGA could repeat bit for bit. In
+  progress: `us_sim.fixed_point_study` searches for the shortest word lengths on simulated phantoms,
+  `us_sim.fixed_point_confirm` tests them on new ones and once on PICMUS, `us_sim.fixed_point_analysis` makes
+  the tables, and `us_sim.fixed_point_vectors` writes test vectors. No study has run yet.
 - New README: the question, the main figure from the real PICMUS phantom, three results, and two commands
   that need no download. The package layout, the quick start and the notebook results moved to
   `docs/PACKAGE_GUIDE.md`. Added `CITATION.cff`.

@@ -49,7 +49,9 @@ The code uses metres, seconds, hertz and radians.
 | Lesion images and the U-Net | `lesions`, `deep` |
 | PICMUS: download, loader and scores | `fetch_picmus`, `picmus` |
 | Noise on single channels | `channel_noise` |
+| Delay-and-sum in whole numbers (in progress) | `fixed_point`, `fixed_point_vectors` |
 | Measuring commands, each with an analysis tool | `gcnr_bias`, `noise_check`, `picmus_validation`; `gcnr_bias_analysis`, `noise_check_analysis`, `picmus_analysis` |
+| The same for whole numbers (in progress) | `fixed_point_study`, `fixed_point_confirm`; `fixed_point_analysis` |
 | Result folders and resuming | `runs`, `checkpoint` |
 
 The [commands document](design_doc/ML_BEAMFORMING_COMMANDS.md) explains the measuring commands. The

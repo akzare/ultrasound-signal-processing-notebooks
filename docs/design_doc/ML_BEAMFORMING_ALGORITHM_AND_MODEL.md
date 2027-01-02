@@ -3,8 +3,8 @@
 **Status, 2027-01-01.** The simulator, the beamformer and the image scores are implemented and checked. The
 comparison with measured data (PICMUS, stage U1) was run, see its
 [report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01). Fixed-point DAS
-(U4) is next. The comparison with better receive weights (U2a, U2b) and the learned method (U3) are
-postponed, not cancelled. This is not a medical device.
+(U4) is in progress: the code is written, the study has not run yet. The comparison with better receive
+weights (U2a, U2b) and the learned method (U3) are postponed, not cancelled. This is not a medical device.
 
 ## 1. The problem
 
@@ -304,10 +304,48 @@ flowchart LR
   are formed.
 - **Rule for users:** tune on simulated data, never on PICMUS.
 
+### 3.9 Fixed-point DAS
+
+An FPGA calculates with whole numbers of a few bits. [`fixed_point.py`](../../src/us_sim/fixed_point.py) is
+DAS written in such numbers only, so that an FPGA can repeat it bit for bit. The question is how short the
+numbers can be before the image changes.
+
+```mermaid
+flowchart LR
+    G["Recording:<br/>depth gain, scale"] --> Q["Round to<br/>S bits"] --> F["Filter with T taps:<br/>I and Q at the delay"]
+    D["Delay in steps<br/>of 1/2^F sample"] --> F
+    F --> W["Times the window<br/>weight, W bits"] --> K["Keep A bits"] --> S["Add up over<br/>elements and waves"]
+    classDef real fill:#eeeeee,stroke:#888888,color:#000
+    class G real
+```
+
+| Step | How |
+|---|---|
+| Delay | Distances in units of 1/16 of the delay step. The square root is the largest whole number whose square is not above its argument |
+| I and Q | I is the signal at the delay, Q the same signal shifted by 90 degrees. Both come from a short filter on the samples around the delay. Its coefficients depend on the fraction of a sample |
+| Window | f/1.75, Tukey 25%, from a table with 256 entries. Elements outside the aperture are skipped before the square root |
+| Rounding | To the nearest number. The middle goes up |
+| Too large values | The samples and the filter output stop at the largest or smallest code. The sums are long enough for the worst case |
+
+- **Depth gain and scale** come before the rounding. They stand for the amplifier and the converter of a
+  scanner. The gain is 5.2 dB per cm of depth, the loss of the sound. The largest sample of the recording
+  gets the largest code.
+- **The search** ([`fixed_point_study.py`](../../src/us_sim/fixed_point_study.py)) varies F, S, T, W, A and
+  the bits of the coefficients. First it varies one setting at a time. Then it starts with the coarsest
+  values that passed alone, makes them finer until the combination passes, and coarser again wherever
+  possible. It uses 70% of the limits and simulated phantoms only.
+- **The test** ([`fixed_point_confirm.py`](../../src/us_sim/fixed_point_confirm.py)) uses the full limits:
+  once on new simulated phantoms, and only if they pass, once on PICMUS.
+- **Two models.** [`fixed_point_vectors.py`](../../src/us_sim/fixed_point_vectors.py) has the same arithmetic
+  one number at a time, in plain Python. It writes small test vectors for a later SystemVerilog testbench,
+  and only if both models agree.
+
+The [plan](FIXED_POINT_DAS_PLAN.md) has the formulas, the word length of every number and the reasons.
+
 ## 4. What is planned
 
 The [proposal](ML_BEAMFORMING_PROPOSAL.md) has the details and gates. Nothing in this section is built.
-**U4 is next. U2a, U2b and U3 are postponed, not cancelled** (2027-01-01).
+**U2a, U2b and U3 are postponed, not cancelled** (2027-01-01).
 
 **The ceiling (U2a).** In a simulation the statistics of the channel data are known. That gives the best
 possible fixed receive weights without any training. If tuned DAS is already close to them, no fixed set of
@@ -326,7 +364,6 @@ flowchart LR
 |---|---|---|
 | Coherence factor, minimum variance, window selection | U2b, postponed; only if U2a passes | Classical weights that adapt to every pixel |
 | Mix of eight classical windows, chosen by a network with 344 parameters | U3, postponed and not approved | Learned weights that cannot make a pixel brighter than the brightest window does |
-| Fixed-point DAS | U4, next | How few bits delays, samples and weights need |
 
 ## 5. Roadmap and status
 
@@ -351,7 +388,7 @@ flowchart LR
 | U1 | Does our DAS work on data we did not generate? | Published PICMUS values | Done and accepted (2027-01-01): widths and contrast pass, wire positions fail, noise not reliable. [Report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01) |
 | U2a | Is there room for better fixed receive weights? | KS distance of the ceiling at least 0.05 above the best DAS, gCNR beside it | Postponed, not cancelled |
 | U2b | Do classical adaptive methods already use the room? | The same rule with these methods included | Postponed, not cancelled |
-| U4 | How many bits does DAS need? | gCNR within 0.01, widths within 2%, contrast within 0.5 dB of floating-point DAS | Next; its plan comes first |
+| U4 | How many bits does DAS need? | gCNR and KS distance within 0.01, widths within 2%, contrast within 0.5 dB of floating-point DAS | In progress: [plan](FIXED_POINT_DAS_PLAN.md) approved, code written, study not run yet |
 | U3 | Can a small network do better? | At least 0.03 gCNR above the best classical method | Postponed, not cancelled; not approved |
 
 **History**
@@ -365,6 +402,7 @@ flowchart LR
 | 2027-01-01 | U1, runs | Report in VALIDATION.md |
 | 2027-01-01 | Decisions | U1 accepted with the wire gate failed; wires are compared with the PICMUS list; U4 is next; U2a, U2b and U3 are postponed |
 | 2027-01-01 | README | New README with the PICMUS figure, scoring of other beamformers, faster simulation, MIT licence |
+| 2027-01-01 | U4, code | Plan approved. Whole-number DAS, search for the word lengths, test and confirmation, test vectors |
 
 This document is updated after each stage.
 
@@ -401,12 +439,14 @@ This document is updated after each stage.
 | Noise check: measurement and analysis | [`noise_check.py`](../../src/us_sim/noise_check.py), [`noise_check_analysis.py`](../../src/us_sim/noise_check_analysis.py) |
 | Result folders and resuming | [`runs.py`](../../src/us_sim/runs.py), [`checkpoint.py`](../../src/us_sim/checkpoint.py) |
 | Scoring another beamformer | [`beamformer_score.py`](../../src/us_sim/beamformer_score.py), [`my_beamformer.py`](../../examples/my_beamformer.py) |
+| Fixed-point DAS: model and test vectors | [`fixed_point.py`](../../src/us_sim/fixed_point.py), [`fixed_point_vectors.py`](../../src/us_sim/fixed_point_vectors.py) |
+| Fixed-point DAS: search, test and analysis | [`fixed_point_study.py`](../../src/us_sim/fixed_point_study.py), [`fixed_point_confirm.py`](../../src/us_sim/fixed_point_confirm.py), [`fixed_point_analysis.py`](../../src/us_sim/fixed_point_analysis.py) |
 | Lesion images and network | [`lesions.py`](../../src/us_sim/lesions.py), [`deep.py`](../../src/us_sim/deep.py) |
 | Colour flow | [`flow.py`](../../src/us_sim/flow.py), [`doppler.py`](../../src/us_sim/doppler.py) |
 | Checks against independent references | [`test_references.py`](../../tests/test_references.py) |
 
-Documents: [proposal](ML_BEAMFORMING_PROPOSAL.md) (plan and gates), [commands](ML_BEAMFORMING_COMMANDS.md)
-(every run command), [validation](../VALIDATION.md) (what is checked),
+Documents: [proposal](ML_BEAMFORMING_PROPOSAL.md) (plan and gates), [plan of U4](FIXED_POINT_DAS_PLAN.md),
+[commands](ML_BEAMFORMING_COMMANDS.md) (every run command), [validation](../VALIDATION.md) (what is checked),
 [model and limits](../MODEL_AND_LIMITS.md).
 
 Saved results are under `data/ml_beamforming/` on the machine that ran the commands, never in git. The first

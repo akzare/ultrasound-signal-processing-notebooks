@@ -15,8 +15,8 @@ Rules for every data command:
 - **New output folder.** A command stops at once if its output folder already exists. Choose a new name,
   or delete the old folder first.
 - **Results come at the end.** Files are written when the run finishes.
-- **A stopped run can continue.** The U1 commands keep every finished task and continue with `--resume`,
-  see [Long runs](#long-runs). `gcnr_bias` takes only 1 to 2 minutes: start it again.
+- **A stopped run can continue.** The U1 and U4 commands keep every finished task and continue with
+  `--resume`, see [Long runs](#long-runs). `gcnr_bias` takes only 1 to 2 minutes: start it again.
 - **Quick runs** (`--quick`) only show that a command works. Do not use their numbers.
 - **Analysis tools** (names ending in `_analysis`) measure nothing. They add `analysis.md` and
   `analysis.json` to the run folder (or to `--output`) and change nothing else. They refuse a run whose
@@ -28,9 +28,9 @@ Rules for every data command:
 | `--output FOLDER` | All | New folder for the results |
 | `--quick` | All that measure | Small and fast, only to see that the command works |
 | `--workers N` | All that measure | Parallel processes. Default: CPU cores minus one. Fewer need less memory |
-| `--resume` | `noise_check`, `picmus_validation` | Continue a stopped run of the same command |
+| `--resume` | `noise_check`, `picmus_validation`, `fixed_point_study`, `fixed_point_confirm` | Continue a stopped run of the same command |
 | `--seed N` | `gcnr_bias`, `noise_check` | Other random numbers |
-| `--data FOLDER` | `picmus_validation` | Folder with the PICMUS files. Default: `data/picmus` |
+| `--data FOLDER` | `picmus_validation`, `fixed_point_confirm` | Folder with the PICMUS files. Default: `data/picmus` |
 | `--noise-check FOLDER` | `picmus_analysis` | The finished noise check. Without it, no SNR counts as reliable |
 
 ## Stage map
@@ -47,6 +47,12 @@ flowchart LR
         N["Noise check<br/>noise-check-v1"] --> NA["Analyze<br/>analysis.md"]
         N -->|"which SNR can<br/>be trusted?"| VA
     end
+    subgraph U4["U4: fixed point"]
+        ST["Choose word lengths<br/>on simulated data<br/>fixed-point-study-v1"] --> FF["Committed format file"]
+        FF --> CO["Test on new phantoms,<br/>then PICMUS once<br/>fixed-point-confirm-v1"]
+        FF --> TV["Test vectors<br/>tests/vectors"]
+    end
+    F --> CO
 ```
 
 All result folders are under `data/ml_beamforming/`.
@@ -57,6 +63,9 @@ All result folders are under `data/ml_beamforming/`.
 | U1 | `fetch_picmus` | – (download, 323 MB) | 2 min | Complete, checksums right (2027-01-01) |
 | U1 | `noise_check` | How well can the noise on a single channel be measured? | About 5 min | Within 1 dB up to 25 dB SNR at 15 mm and 35 dB at 42.5 mm (2027-01-01) |
 | U1 | `picmus_validation` | Does our DAS reach the published values, and how noisy is the phantom data? | 10–20 min | Image quality passes, wire positions fail, noise not reliable: [report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01) (2027-01-01) |
+
+| U4 | `fixed_point_study` | How few bits does DAS need to give the same image? | 15–25 min | Not run yet |
+| U4 | `fixed_point_confirm` | Does the choice hold on new phantoms and on PICMUS? | 10–15 min | Not run yet. It needs the result of the study |
 
 Times are for a laptop with 4 cores (8 threads). Later stages add their commands here.
 
@@ -89,7 +98,8 @@ python -m pip install -e ".[dev,notebooks,data]"
 ### Long runs
 
 A run of more than 10 minutes can be stopped by a crash, a restart or a sleeping computer. So every
-finished task (one phantom or one data file) is kept in the folder `<output>.checkpoint/`.
+finished task (one phantom, one data file or one round of a search) is kept in the folder
+`<output>.checkpoint/`.
 
 | Rule | Why |
 |---|---|
@@ -109,14 +119,14 @@ $k::SetThreadExecutionState([uint32]"0x80000003") | Out-Null
 while ($true) { Start-Sleep 60; $k::SetThreadExecutionState([uint32]"0x80000003") | Out-Null }
 ```
 
-**Is it still progressing?** `noise_check` prints a line about every minute, `picmus_validation` about
-every 4 minutes. If no line comes for 15 minutes, look at the Python processes (Task Manager in Windows,
-`top -u "$USER"` in WSL). If they do not use the CPU, stop the run with Ctrl+C and continue it with
-`--resume`.
+**Is it still progressing?** `noise_check` and the two U4 commands print a line about every minute,
+`picmus_validation` about every 4 minutes. If no line comes for 15 minutes, look at the Python processes
+(Task Manager in Windows, `top -u "$USER"` in WSL). If they do not use the CPU, stop the run with Ctrl+C
+and continue it with `--resume`.
 
 ## 2. Tests
 
-The full suite (unit tests and all notebooks) takes about 7 minutes:
+The full suite (unit tests and all notebooks) takes about 8 minutes:
 
 ```powershell
 python -m pytest -q
@@ -125,7 +135,7 @@ python -m pytest -q
 GitHub runs the same suite for every push and pull request, on Python 3.10 and 3.12.
 
 The mutation check plants one bug at a time in `src/us_sim` and confirms that the unit tests notice it.
-It takes 15 to 25 minutes and restores every file. Do not edit or commit while it runs.
+It takes 25 to 40 minutes and restores every file. Do not edit or commit while it runs.
 
 ```powershell
 python scripts\mutation_check.py
@@ -414,3 +424,112 @@ python3 examples/my_beamformer.py --picmus data/picmus
 ```
 
 `--seed N` gives `my_beamformer.py` another simulated phantom. Tune a beamformer only on simulated data.
+
+## 8. Fixed-point DAS
+
+| Item | Value |
+|---|---|
+| Why | An FPGA calculates with whole numbers. The study finds the shortest ones that still give the same image |
+| Reference | Floating-point DAS on the same recording. Limits: contrast 0.5 dB, widths 2%, gCNR 0.01, KS distance 0.01 |
+| Chooses on | 8 simulated phantoms at 1 and 11 angles, checked at 75 |
+| Tests on | 8 other simulated phantoms, without and with noise. Then PICMUS, once |
+| Rules | Fixed before the run, see the [plan](FIXED_POINT_DAS_PLAN.md) |
+
+**Step 1: check the code (one minute).**
+
+```powershell
+python -m pytest tests/test_fixed_point.py tests/test_fixed_point_study.py -q
+python -m us_sim.fixed_point_study --help
+```
+
+```bash
+python3 -m pytest tests/test_fixed_point.py tests/test_fixed_point_study.py -q
+python3 -m us_sim.fixed_point_study --help
+```
+
+**Step 2: quick run (1 to 2 minutes).** One phantom and few values, written to `fixed-point-study-quick`.
+
+```powershell
+python -m us_sim.fixed_point_study --quick
+```
+
+```bash
+python3 -m us_sim.fixed_point_study --quick
+```
+
+**Step 3: the study (15 to 25 minutes).** Written to `fixed-point-study-v1`. It does not need PICMUS. While
+it runs, its checkpoint folder holds about 500 MB of recordings. After a stop, add `--resume`.
+
+```powershell
+python -m us_sim.fixed_point_study
+```
+
+```bash
+nohup python3 -u -m us_sim.fixed_point_study > ~/fixed-point-study.log 2>&1 &
+tail -f ~/fixed-point-study.log  # Ctrl+C ends only this display
+```
+
+**Step 4: analysis (seconds).**
+
+```powershell
+python -m us_sim.fixed_point_analysis data\ml_beamforming\fixed-point-study-v1
+```
+
+```bash
+python3 -m us_sim.fixed_point_analysis data/ml_beamforming/fixed-point-study-v1
+```
+
+| Section of the analysis | Question |
+|---|---|
+| 1. One setting at a time | What does every word length cost alone, and what does the depth gain save? |
+| 2. All together | How was the combination found? |
+| 3. The chosen format | Which word lengths, operations and memory follow from it? |
+
+**Step 5: fix the formats.** The file `format.json` of the run is copied to
+`src/us_sim/fixed_point_format.json` and committed. From now on nothing is chosen any more. Then the test
+vectors are written and committed (seconds):
+
+```powershell
+Copy-Item data\ml_beamforming\fixed-point-study-v1\format.json src\us_sim\fixed_point_format.json
+python -m us_sim.fixed_point_vectors
+```
+
+```bash
+cp data/ml_beamforming/fixed-point-study-v1/format.json src/us_sim/fixed_point_format.json
+python3 -m us_sim.fixed_point_vectors
+```
+
+**Step 6: quick run of the confirmation (half a minute).** One simulated phantom, written to
+`fixed-point-confirm-quick`. It never opens PICMUS.
+
+```powershell
+python -m us_sim.fixed_point_confirm --quick
+```
+
+```bash
+python3 -m us_sim.fixed_point_confirm --quick
+```
+
+**Step 7: the confirmation (10 to 15 minutes), once.** Written to `fixed-point-confirm-v1`. It needs the
+download (section 4) and the format file of step 5. After a stop, add `--resume`. If the test on simulated
+phantoms fails, PICMUS stays closed. No result changes the formats.
+
+```powershell
+python -m us_sim.fixed_point_confirm
+python -m us_sim.fixed_point_analysis data\ml_beamforming\fixed-point-confirm-v1
+```
+
+```bash
+nohup python3 -u -m us_sim.fixed_point_confirm > ~/fixed-point-confirm.log 2>&1 &
+tail -f ~/fixed-point-confirm.log  # Ctrl+C ends only this display
+python3 -m us_sim.fixed_point_analysis data/ml_beamforming/fixed-point-confirm-v1
+```
+
+The headings of its analysis say "pass" or "FAIL".
+
+| File | Content |
+|---|---|
+| `results.json` | Study: every round of the search with the changes of all scores, and the chosen format. Confirmation: the changes for every phantom and every PICMUS file |
+| `format.json` | Only from the study: the chosen format with all tables as whole numbers, and a checksum |
+| `manifest.json` | Run version, git commit, phantoms, limits, software versions, checksums |
+| `analysis.md`, `analysis.json` | The tables (read these first), and every number in them |

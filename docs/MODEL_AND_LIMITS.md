@@ -47,6 +47,24 @@ data, see [VALIDATION.md](VALIDATION.md#scores-of-another-beamformer).
   same spectrum at every depth. It fails on data that were filtered before, like the PICMUS phantom data.
 - Only random noise counts as noise. Reverberation and other unwanted echoes count mostly as signal.
 
+## Delay-and-sum in whole numbers
+
+`fixed_point` shows which word lengths keep the image the same. In progress: the study has not run yet. What
+any result will be limited to:
+
+- One array, one image grid and one sampling rate. PICMUS samples at four times the centre frequency. A
+  shift of 90 degrees is then exactly one sample, so few filter taps are enough.
+- The depth gain is applied before the rounding. A device saves the same bits only if it amplifies before its
+  converter.
+- The scale comes from the whole recording, and there is no headroom. A device must set its scale in advance,
+  and every 6 dB of headroom cost one more bit.
+- The samples must have passed a receive filter, as those of PICMUS have. The short filter for I and Q passes
+  noise outside the receive band differently from the reference. With white noise, even very long words
+  changed the contrast by 0.7 dB in one simulated phantom.
+- PICMUS was digitised before, so nothing here tests a real converter.
+- Operations and memory are counts of the algorithm. Nothing is synthesised, so they say nothing about the
+  resources or the speed of an FPGA.
+
 ## Doppler
 
 Blood scatterers move rigidly along a straight vessel with a parabolic profile; tissue is still.

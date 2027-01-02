@@ -14,6 +14,8 @@
 | Channel noise | The per-channel SNR of a tone in white noise; both measuring methods find a known noise within 0.7 dB, also with time-gain compensation; uneven gains and small delays are not counted as noise |
 | PICMUS stage | The download continues after an interruption and refuses a wrong checksum (local test server); loader, scores and gate limits on small synthetic files and images |
 | Scoring other beamformers | What the function receives; scores of a drawn image with known widths and contrast; our DAS, passed in as somebody else's function, reproduces its recorded scores |
+| DAS in whole numbers | Two models that share no code agree at every step; rounding, saturation and the integer square root by hand; the filter for I and Q against the exact pulse; every number fits its word at the corners of the image and for the largest possible samples; noise of the delay step and of the sample bits within 1 dB of the textbook value; very fine words within 0.05 dB and 0.2% of floating-point DAS |
+| Search for word lengths | The rule on a worked example, step by step; every limit passes exactly at its value; a stopped search ends with the same choice; PICMUS stays closed in quick runs and after a failed test |
 | Examples | The scripts print the numbers that the README shows |
 | Results on disk | A stopped run continues with the same results; other settings, changed files and existing folders are refused |
 | Doppler | Velocity round trip, aliasing, wall filter, and the full chain for both flow directions |
@@ -21,7 +23,7 @@
 | Network | float32 and int8 TFLite outputs against Keras on a small model |
 | Notebooks | All six execute from a clean kernel |
 
-`scripts/mutation_check.py` plants 83 bugs; all are caught. It does not cover `deep.py`.
+`scripts/mutation_check.py` plants 120 bugs; all are caught. It does not cover `deep.py`.
 
 ## gCNR in small regions
 

@@ -83,6 +83,21 @@ def test_a_run_folder_returns_what_was_written_and_refuses_changes(tmp_path):
         runs.read_run(folder, "test-v1")
 
 
+def test_a_run_folder_also_keeps_text_files(tmp_path):
+    folder = tmp_path / "run"
+    runs.write_run(folder, SETTINGS, {}, texts={"format.json": "bits: 12\n"})
+    assert (folder / "format.json").read_text(encoding="utf-8") == "bits: 12\n"
+    # They have a checksum too, so a changed one is refused
+    runs.read_run(folder, "test-v1")
+    (folder / "format.json").write_text("bits: 13\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="has changed"):
+        runs.read_run(folder, "test-v1")
+
+
 @pytest.mark.parametrize("workers", [1, 2])
 def test_parallel_jobs_keep_their_order(workers):
     assert list(runs.in_parallel(pow, [(2, 3), (3, 2), (5, 1)], workers)) == [8, 9, 5]
+    # The same processes for several rounds
+    with runs.shared_workers(workers) as parallel:
+        assert list(parallel(pow, [2, 3, 5], [3, 2, 1])) == [8, 9, 5]
+        assert list(parallel(abs, [-1, 2])) == [1, 2]
