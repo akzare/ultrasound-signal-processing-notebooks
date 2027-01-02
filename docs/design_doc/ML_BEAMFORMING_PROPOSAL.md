@@ -376,7 +376,7 @@ one, without an interval.
 | 4 | Do U4 before U3? | Yes. U4 is next, and U3 is postponed, not cancelled (2027-01-01) |
 | 5 | Use the Hugging Face copy of PICMUS? | Yes. The terms are confirmed at the original site |
 | 6 | Open the PICMUS contrast set to other methods only once? | Yes |
-| 7 | Who is the copyright holder in [LICENSE.md](../../LICENSE.md), and is the origin of the original material in [PROVENANCE.md](../PROVENANCE.md) confirmed? | **Open.** LICENSE.md stays unchanged until then |
+| 7 | Which licence, and is the origin of the original material in [PROVENANCE.md](../PROVENANCE.md) confirmed? | Licence: MIT (2027-01-01), see [LICENSE](../../LICENSE). Origin: **still to be confirmed** |
 | 8 | Let the KS distance decide the U2a gate, with gCNR beside it? | Yes (2026-12-31). The limits stay at 0.05, with the lower 95% limit above 0.03. The KS distance has no bins and a smaller bias in small regions |
 | 9 | How is the noise level defined? | As per-channel SNR (2026-12-31), see [section 5](#noise-level-one-definition-for-simulation-and-phantom) |
 | 10 | Compare the phantom's wires with the positions in the PICMUS toolbox (within one wavelength), and only report their spacing? | Yes (2027-01-01). Proposed on 2026-12-31, before any run, because the data-sheet spacing does not fit the PICMUS list, see [U1](#u1-does-our-das-work-on-data-we-did-not-generate). For the phantom, this shows agreement with PICMUS only. The simulated points check the true geometry. **Result: failed, and kept as failed** |

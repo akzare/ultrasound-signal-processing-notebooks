@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Changed the licence from an educational, non-commercial one (`LICENSE.md`) to MIT (`LICENSE`).
 - Fixed `image.gcnr`: it compared equal-width bins of the raw envelope, so the score changed with the
   display scale. It now compares pixel ranks in 30 equally filled bins (before: 100 equal-width bins).
 - Added `image.ks_distance`, the same comparison without bins.
