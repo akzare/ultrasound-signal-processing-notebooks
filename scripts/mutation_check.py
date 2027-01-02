@@ -5,9 +5,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]  # repository root
-# The unit tests, without the two slow files that run the notebooks and the network
+# The unit tests, without the slow files that run the notebooks, the network and the examples
 TESTS = [path for path in sorted(ROOT.glob("tests/test_*.py"))
-         if path.name not in ("test_notebooks.py", "test_deep.py")]
+         if path.name not in ("test_notebooks.py", "test_deep.py", "test_examples.py")]
 # One planted bug per entry: file in src/us_sim, correct code, wrong code
 MUTANTS = [
     ("acoustics.py", "* 100.0)\n", "* 1.0)\n"),
@@ -24,6 +24,11 @@ MUTANTS = [
     # Loss over c times the arrival time: the original defect for steered waves
     ("simulate.py", "down = scatterers[:, 2] / np.cos(angle)", "down = c * t_tx"),
     ("simulate.py", "gain * np.sinc(element_width * sin_t * f0 / c) * cos_t", "gain"),
+    # The fast simulation: echo split the wrong way, shifted record, pulse without its mirror image
+    ("simulate.py", "gain * late, n_grid * FINE", "gain * (1.0 - late), n_grid * FINE"),
+    ("simulate.py", "place = (arrival + half) * FINE", "place = arrival * FINE"),
+    ("simulate.py", "for center in (f0, -f0))", "for center in (f0, f0))"),
+    ("simulate.py", "inside = (step >= 0) &", "inside = (step >= half * FINE) &"),
     ("beamform.py", "sample = (t_tx[used] + r / c) * fs", "sample = (t_tx[used] - r / c) * fs"),
     ("beamform.py", "total[used] += w[used] * value", "total[used] += w[used] * value.real"),
     ("beamform.py", "(u - 0.75) / 0.25", "(u - 0.5) / 0.5"),
@@ -62,6 +67,8 @@ MUTANTS = [
     ("picmus.py", "np.arange(387) * WAVELENGTH / 3.0", "np.arange(387) * WAVELENGTH / 4.0"),
     ("picmus.py", "margin = 1.206 * WAVELENGTH", "margin = 0.5 * WAVELENGTH"),
     ("picmus.py", "_width_mm(patch[row], x[columns])", "_width_mm(patch[:, column], z[rows])"),
+    ("picmus.py", "return (np.abs(x - position[0]) < 1.8e-3)",
+     "return (np.abs(x - position[0]) < 9e-3)"),
     ("picmus.py", "- lead).max() > 0.1 / fs", "- lead).max() > 1e9 / fs"),
     ("fetch_picmus.py", "continues = answer.status == 206", "continues = True"),
     ("fetch_picmus.py", "f\"bytes={have}-\"", "f\"bytes={have + 1}-\""),
@@ -76,6 +83,18 @@ MUTANTS = [
     ("picmus_analysis.py", "else WIDTH_LIMIT * published", "else WIDTH_LIMIT"),
     ("picmus_analysis.py", "if not abs(snr - second) <= AGREEMENT_DB:", "if False:"),
     ("picmus_analysis.py", "elif snr > limit:", "elif False:"),
+    # Adds up magnitudes of steered waves for 1 angle, drops the phase, or mixes up the columns
+    ("beamformer_score.py", "if number in picmus.ANGLE_SETS[count]:", "if True:"),
+    ("beamformer_score.py", "images[count][used] = np.abs(total)",
+     "images[count][used] = total.real"),
+    ("beamformer_score.py", "(scores.yours[count][name], scores.das[count][name])",
+     "(scores.das[count][name], scores.yours[count][name])"),
+    ("beamformer_score.py", "used |= inside | ring", "used |= inside"),
+    ("beamformer_score.py", "if not np.iscomplexobj(values):", "if False:"),
+    ("beamformer_score.py", "rf.copy(), data.elements.copy()", "rf, data.elements"),
+    ("beamformer_score.py", "< CYST_RADIUS] = 0.0", "< CYST_RADIUS] *= 1.0"),
+    ("beamformer_score.py", "10.0 ** (-SNR_DB / 20.0)", "10.0 ** (-SNR_DB / 10.0)"),
+    ("beamformer_score.py", "data.rf[list(WAVES)]", "data.rf[: len(WAVES)]"),
     ("doppler.py", "return 2.0 * v * f0", "return v * f0"),
     ("doppler.py", "iq[..., 1:] * np.conj(iq[..., :-1])", "np.conj(iq[..., 1:]) * iq[..., :-1]"),
     ("doppler.py", "return iq - (iq @ q) @ q.T", "return iq"),

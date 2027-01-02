@@ -49,7 +49,8 @@ def test_steered_wave_agrees_with_many_small_sources(x, z, angle_deg):
     assert DB * down == pytest.approx(DB * np.log(clean.max() / lossy.max()), abs=0.03)
 
 
-def test_channel_data_agrees_with_a_direct_sum_of_echoes():
+@pytest.mark.parametrize("fast", [False, True])
+def test_channel_data_agrees_with_a_direct_sum_of_echoes(fast):
     # Steering, loss and element directivity together, for 30 random scatterers
     rng = np.random.default_rng(1)
     x, z, a = rng.uniform(-8e-3, 8e-3, 30), rng.uniform(8e-3, 25e-3, 30), rng.standard_normal(30)
@@ -67,8 +68,26 @@ def test_channel_data_agrees_with_a_direct_sum_of_echoes():
         gain = a * directivity * loss * 0.01 / back  # spreading is 1 at 1 cm
         expected.append((pulse(t - arrival).real * gain).sum(axis=1))
     rf = simulate.channel_data(el, np.column_stack([x, 0 * x, z]), a, FS, n, F0, angle=angle,
-                               alpha_db_mhz_cm=0.5, element_width=width)
+                               alpha_db_mhz_cm=0.5, element_width=width, fast=fast)
     np.testing.assert_allclose(rf, expected, atol=1e-3 * np.abs(expected).max())
+
+
+def test_fast_channel_data_keeps_echoes_that_the_record_cuts_off():
+    # One element 5 mm beside the centre, and a scatterer straight below it. A steered wave passes
+    # the element 0.2 us before the centre, so the echo of a very near scatterer starts before
+    # sample 0. The other two echoes arrive at the last sample, and far behind it.
+    n, x = 1000, -5e-3
+    t = np.arange(n) / FS
+    last = (n - 1) / FS * C / 2.0  # depth whose echo arrives with the last sample, m
+    for depth, angle, seen in (
+            (1e-9, np.arcsin(0.0616), True), (last, 0.0, True), (1.2 * last, 0.0, False)):
+        got = simulate.channel_data(
+            np.array([[x, 0.0, 0.0]]), [x, 0.0, depth], 1.0, FS, n, F0, angle=angle, fast=True)[0]
+        arrival = (x * np.sin(angle) + depth * np.cos(angle) + depth) / C
+        strength = 0.01 / max(depth, 1e-3)  # spreading is 1 at 1 cm, and limited below 1 mm
+        expected = strength * pulse(t - arrival).real
+        assert (np.abs(got).max() > 0.1) == seen
+        np.testing.assert_allclose(got, expected, atol=1e-3 * strength)
 
 
 @pytest.mark.parametrize(

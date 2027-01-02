@@ -29,6 +29,14 @@ The colour-flow phantom has only 1 to 2 per cell. Use at least 25 to compare ima
 echoes by 0.4 to 0.5 dB and leaves an error of about 2 % of the peak. Fewer samples per period make both
 worse: at 4 per period the loss reaches 3 dB. The option `upsample=8` removes it. It is off by default.
 
+**Fast simulation.** `channel_data(..., fast=True)` puts all echoes on a time grid that is 32 times finer and
+applies the pulse once. It takes about a twentieth of the time. The result differs by about -70 dB, and the
+pulse must lie below half the sampling rate. It is off by default.
+
+**The phantom of `beamformer_score`** is ideal in many ways: the speed of sound is known exactly, all elements
+are equal, and the single points have no speckle around them. A beamformer can look better there than on real
+data, see [VALIDATION.md](VALIDATION.md#scores-of-another-beamformer).
+
 ## Noise of measured channel data
 
 `channel_noise` estimates the noise when only the sum of signal and noise is known. Its limits:

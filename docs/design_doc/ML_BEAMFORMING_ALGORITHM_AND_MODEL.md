@@ -70,6 +70,9 @@ gain    = exp(-alpha (z / cos(angle) + r)) x (1 cm / r) x directivity
 
 Noise is added afterwards. [MODEL_AND_LIMITS.md](../MODEL_AND_LIMITS.md) lists what is not modelled.
 
+With many scatterers, `fast=True` is about 20 times faster. It puts every echo on a 32 times finer time grid,
+shared between the two nearest steps, and multiplies the spectrum of this line once with that of the pulse.
+
 ### 3.2 Delay-and-sum and compounding
 
 [`beamform.das`](../../src/us_sim/beamform.py) forms each pixel on its own:
@@ -280,6 +283,27 @@ flowchart LR
 | Test Dice | U-Net 0.85, baseline 0.71 |
 | On the device | TensorFlow Lite int8: 47 kB instead of 128 kB, same Dice |
 
+### 3.8 Scoring another beamformer
+
+[`beamformer_score.py`](../../src/us_sim/beamformer_score.py) runs any function that forms the image of one
+plane wave, and our DAS, on the same data. It compares both at 1 and 11 angles:
+
+```mermaid
+flowchart LR
+    D["11 recorded waves<br/>simulated, or PICMUS"] --> F["Your function:<br/>one complex value per<br/>pixel and wave"]
+    D --> O["Our DAS<br/>f/1.75, Tukey 25 %"]
+    F --> C["Add up the waves,<br/>take the magnitude"]
+    O --> C
+    C --> S["Widths, CNR, gCNR<br/>and KS distance"]
+```
+
+- **Simulated phantom (default):** two dark cysts of 2.5 mm radius in speckle with 110 scatterers per mm², and
+  five single points. Array, angles and sampling rate are those of PICMUS. The noise lies 25 dB below the mean
+  power of the echoes, which is a per-channel SNR of 28 dB at the upper cyst and 18 dB at the lower one.
+- **Scores:** those of section 3.5, as the mean over the points or cysts. Only the pixels around the targets
+  are formed.
+- **Rule for users:** tune on simulated data, never on PICMUS.
+
 ## 4. What is planned
 
 The [proposal](ML_BEAMFORMING_PROPOSAL.md) has the details and gates. Nothing in this section is built.
@@ -340,6 +364,7 @@ flowchart LR
 | 2026-12-31 | U1, code | Options for `das`, PICMUS download and validation, measurement of the channel noise and its check, runs that can resume |
 | 2027-01-01 | U1, runs | Report in VALIDATION.md |
 | 2027-01-01 | Decisions | U1 accepted with the wire gate failed; wires are compared with the PICMUS list; U4 is next; U2a, U2b and U3 are postponed |
+| 2027-01-01 | README | New README with the PICMUS figure, scoring of other beamformers, faster simulation, MIT licence |
 
 This document is updated after each stage.
 
@@ -375,6 +400,7 @@ This document is updated after each stage.
 | Channel noise | [`channel_noise.py`](../../src/us_sim/channel_noise.py) |
 | Noise check: measurement and analysis | [`noise_check.py`](../../src/us_sim/noise_check.py), [`noise_check_analysis.py`](../../src/us_sim/noise_check_analysis.py) |
 | Result folders and resuming | [`runs.py`](../../src/us_sim/runs.py), [`checkpoint.py`](../../src/us_sim/checkpoint.py) |
+| Scoring another beamformer | [`beamformer_score.py`](../../src/us_sim/beamformer_score.py), [`my_beamformer.py`](../../examples/my_beamformer.py) |
 | Lesion images and network | [`lesions.py`](../../src/us_sim/lesions.py), [`deep.py`](../../src/us_sim/deep.py) |
 | Colour flow | [`flow.py`](../../src/us_sim/flow.py), [`doppler.py`](../../src/us_sim/doppler.py) |
 | Checks against independent references | [`test_references.py`](../../tests/test_references.py) |
