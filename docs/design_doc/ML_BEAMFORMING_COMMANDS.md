@@ -58,7 +58,7 @@ All result folders are under `data/ml_beamforming/`.
 | U1 | `noise_check` | How well can the noise on a single channel be measured? | About 5 min | Within 1 dB up to 25 dB SNR at 15 mm and 35 dB at 42.5 mm (2027-01-01) |
 | U1 | `picmus_validation` | Does our DAS reach the published values, and how noisy is the phantom data? | 10–20 min | Image quality passes, wire positions fail, noise not reliable: [report](../VALIDATION.md#das-on-measured-data-picmus-stage-u1-2027-01-01) (2027-01-01) |
 
-Times are for an 8-core machine. Later stages add their commands here.
+Times are for a laptop with 4 cores (8 threads). Later stages add their commands here.
 
 ## 1. Set up the environment
 
@@ -116,7 +116,7 @@ every 4 minutes. If no line comes for 15 minutes, look at the Python processes (
 
 ## 2. Tests
 
-The full suite (unit tests and all notebooks) takes about 6 minutes:
+The full suite (unit tests and all notebooks) takes about 7 minutes:
 
 ```powershell
 python -m pytest -q
@@ -125,7 +125,7 @@ python -m pytest -q
 GitHub runs the same suite for every push and pull request, on Python 3.10 and 3.12.
 
 The mutation check plants one bug at a time in `src/us_sim` and confirms that the unit tests notice it.
-It takes 10 to 15 minutes and restores every file. Do not edit or commit while it runs.
+It takes 15 to 25 minutes and restores every file. Do not edit or commit while it runs.
 
 ```powershell
 python scripts\mutation_check.py
@@ -387,3 +387,30 @@ The headings of sections 1 and 2 say "pass" or "FAIL".
 | `results.json` | The noise measurements: powers, their standard errors, and the SNR by both methods |
 | `manifest.json` | Run version, git commit, options, software versions, checksums of the PICMUS files and of the results |
 | `analysis.md`, `analysis.json` | The tables (read these first), and every number in them |
+
+## 7. README figure and examples
+
+These commands take less than a minute and write nothing under `data/`.
+
+| Command | What it does | Needs |
+|---|---|---|
+| `picmus_figure.py` | Draws `docs/figures/picmus_angles.png` from the recorded images | The run `picmus-v1` (section 6) |
+| `first_image.py` | Simulates, forms and measures an image, and saves `first_image.png` | – |
+| `my_beamformer.py` | Scores a simple beamformer beside our DAS, on simulated data | – |
+| `my_beamformer.py --picmus` | The same on the real phantom | The download (section 4) |
+
+```powershell
+python examples\picmus_figure.py data\ml_beamforming\picmus-v1
+python examples\first_image.py
+python examples\my_beamformer.py
+python examples\my_beamformer.py --picmus data\picmus
+```
+
+```bash
+python3 examples/picmus_figure.py data/ml_beamforming/picmus-v1
+python3 examples/first_image.py
+python3 examples/my_beamformer.py
+python3 examples/my_beamformer.py --picmus data/picmus
+```
+
+`--seed N` gives `my_beamformer.py` another simulated phantom. Tune a beamformer only on simulated data.

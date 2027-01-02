@@ -119,10 +119,10 @@ def measure_file(
     }
 
 
-def check_files(folder: Path) -> None:
+def check_files(folder: Path, names: tuple[str, ...] = tuple(picmus.FILES)) -> None:
     """Stop with a clear message if a data file is missing or has a wrong checksum."""
     # Before any work, so a missing file does not stop the run in the middle
-    for file in picmus.FILES.values():
+    for file in (picmus.FILES[name] for name in names):
         path = folder / file.name
         if not path.exists():
             raise FileNotFoundError(f"{path} is missing: run python -m us_sim.fetch_picmus first")

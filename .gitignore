@@ -9,3 +9,5 @@ venv/
 *.tflite
 # Results of the measuring commands: rebuild them, never commit them
 /data/
+# Picture that examples/first_image.py writes
+/first_image.png
